@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Donor Card Khata</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- PIN Login Screen -->
+  <main id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <line x1="2" y1="10" x2="22" y2="10" />
+            <line x1="6" y1="15" x2="10" y2="15" />
+          </svg>
+        </div>
+        <h1>Donor Card Khata</h1>
+        <p>Social Club Donation Tracker</p>
+      </div>
+
+      <form id="login-form" class="login-form" novalidate>
+        <div class="form-group">
+          <label for="pin-input">Operator PIN</label>
+          <div class="pin-input-wrap">
+            <input
+              id="pin-input"
+              type="password"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              autocomplete="one-time-code"
+              placeholder="Enter PIN"
+              maxlength="12"
+              required
+            />
+            <button
+              type="button"
+              id="toggle-pin-visibility"
+              class="icon-btn-inline"
+              aria-label="Show PIN"
+              title="Show or hide PIN"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+          <p id="login-error" class="field-error hidden" role="alert"></p>
+        </div>
+
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block btn-lg">
+          <span class="btn-label">Unlock Khata</span>
+          <span class="spinner hidden" aria-hidden="true"></span>
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- Main Authenticated App -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Sticky Executive Navbar -->
+    <header class="navbar">
+      <div class="navbar-inner">
+        <div class="navbar-brand">
+          <div class="navbar-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2" />
+              <line x1="2" y1="10" x2="22" y2="10" />
+            </svg>
+          </div>
+          <div class="navbar-titles">
+            <span class="navbar-title">Donor Card Khata</span>
+            <div class="operator-meta">
+              <span id="nav-operator-name" class="operator-name">—</span>
+              <span id="nav-role-badge" class="role-badge">OPERATOR</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="navbar-actions">
+          <button
+            type="button"
+            id="refresh-btn"
+            class="btn btn-nav"
+            title="Refresh cards"
+            aria-label="Refresh cards"
+          >
+            <svg class="btn-icon refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10" />
+              <polyline points="1 20 1 14 7 14" />
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+            </svg>
+            <span class="hide-xs">Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            id="open-stock-btn"
+            class="btn btn-nav btn-nav-accent hidden"
+            title="Generate card stock"
+          >
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Stock</span>
+          </button>
+
+          <button
+            type="button"
+            id="logout-btn"
+            class="btn btn-nav btn-nav-danger"
+            title="Logout"
+            aria-label="Logout"
+          >
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span class="hide-xs">Logout</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-container">
+      <!-- Top KPI Summary Strip -->
+      <section class="kpi-grid" aria-label="Summary Dashboard">
+        <article class="kpi-card">
+          <span class="kpi-label">General (₹500)</span>
+          <strong id="kpi-gen-avail" class="kpi-value tabular">0 Available</strong>
+          <span id="kpi-gen-sub" class="kpi-sub tabular">0 Sold / 0 Total</span>
+        </article>
+        <article class="kpi-card kpi-card-vip">
+          <span class="kpi-label">VIP (₹1,000)</span>
+          <strong id="kpi-vip-avail" class="kpi-value text-vip tabular">0 Available</strong>
+          <span id="kpi-vip-sub" class="kpi-sub tabular">0 Sold / 0 Total</span>
+        </article>
+        <article class="kpi-card kpi-card-emerald">
+          <span class="kpi-label">Collected (₹)</span>
+          <strong id="kpi-paid" class="kpi-value text-emerald tabular">₹0</strong>
+          <span id="kpi-paid-sub" class="kpi-sub tabular">0 settled</span>
+        </article>
+        <article class="kpi-card kpi-card-rose">
+          <span class="kpi-label">Due Amount (₹)</span>
+          <strong id="kpi-due" class="kpi-value text-rose tabular">₹0</strong>
+          <span id="kpi-due-sub" class="kpi-sub text-rose-muted tabular">0 cards due</span>
+        </article>
+        <article class="kpi-card kpi-card-gate">
+          <span class="kpi-label">Gate Entered</span>
+          <div class="kpi-gate-inline">
+            <strong id="kpi-gate" class="kpi-value tabular">0</strong>
+            <span id="kpi-gate-sub" class="kpi-sub tabular">allowed at gate</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 3-Tab Navigation (+ Sell Card first & default active) -->
+      <nav class="tabs-bar" role="tablist" aria-label="Khata Views">
+        <button
+          type="button"
+          id="tab-btn-sell"
+          class="tab-btn tab-btn-sell active"
+          role="tab"
+          aria-selected="true"
+          data-tab="sell"
+        >
+          <span>+ Sell Card</span>
+        </button>
+        <button
+          type="button"
+          id="tab-btn-due"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="due"
+        >
+          <span>Due List</span>
+          <span id="count-due" class="tab-count tabular">0</span>
+        </button>
+        <button
+          type="button"
+          id="tab-btn-paid"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="paid"
+        >
+          <span>Paid List</span>
+          <span id="count-paid" class="tab-count tabular">0</span>
+        </button>
+      </nav>
+
+      <!-- Tab 1: Due List -->
+      <section id="tab-panel-due" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-due">
+        <div class="toolbar">
+          <div class="search-bar-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              id="search-due"
+              class="search-input"
+              placeholder="Search Serial No, Donor Name, or Phone..."
+              aria-label="Search Due List"
+            />
+          </div>
+          <div class="filter-row">
+            <div class="filter-pills" role="group" aria-label="Filter Due by Category">
+              <button type="button" class="filter-pill active" data-list="due" data-cat="All">All</button>
+              <button type="button" class="filter-pill" data-list="due" data-cat="General">General</button>
+              <button type="button" class="filter-pill" data-list="due" data-cat="VIP">VIP</button>
+            </div>
+            <span id="due-showing-meta" class="showing-meta tabular"></span>
+          </div>
+        </div>
+        <div id="due-list-container" class="cards-list"></div>
+      </section>
+
+      <!-- Tab 2: Paid List -->
+      <section id="tab-panel-paid" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-paid">
+        <div class="toolbar">
+          <div class="search-bar-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="search"
+              id="search-paid"
+              class="search-input"
+              placeholder="Search Serial No, Donor Name, or Phone..."
+              aria-label="Search Paid List"
+            />
+          </div>
+          <div class="filter-row">
+            <div class="filter-pills" role="group" aria-label="Filter Paid by Category">
+              <button type="button" class="filter-pill active" data-list="paid" data-cat="All">All</button>
+              <button type="button" class="filter-pill" data-list="paid" data-cat="General">General</button>
+              <button type="button" class="filter-pill" data-list="paid" data-cat="VIP">VIP</button>
+            </div>
+            <span id="paid-showing-meta" class="showing-meta tabular"></span>
+          </div>
+        </div>
+        <div id="paid-list-container" class="cards-list"></div>
+      </section>
+
+      <!-- Tab 3: + Sell Card -->
+      <section id="tab-panel-sell" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-sell">
+        <form id="sell-card-form" class="sell-form-card" novalidate>
+          <div class="form-header">
+            <h2>Sell Donation Card</h2>
+            <p>Tap available serial tiles below (like seat selection) and save.</p>
+          </div>
+
+          <div class="form-group">
+            <label>Category</label>
+            <div class="category-toggle" role="group" aria-label="Select Card Category">
+              <button type="button" class="cat-btn active" data-picker="sell" data-category="General" data-price="500">
+                <span class="cat-title">General</span>
+                <span class="cat-price tabular">₹500</span>
+              </button>
+              <button type="button" class="cat-btn" data-picker="sell" data-category="VIP" data-price="1000">
+                <span class="cat-title">VIP</span>
+                <span class="cat-price tabular">₹1,000</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- IRCTC-Style Highlightable Serial Picker -->
+          <div class="serial-picker-box">
+            <div class="picker-top-row">
+              <div class="picker-title-wrap">
+                <span class="picker-title">Select Serial No(s)</span>
+                <span id="sell-picker-avail-pill" class="helper-pill tabular">0 available</span>
+              </div>
+              <div class="tile-legend">
+                <span class="legend-item"><i class="dot dot-avail"></i>Available</span>
+                <span class="legend-item"><i class="dot dot-sel"></i>Selected</span>
+                <span class="legend-item"><i class="dot dot-sold"></i>Sold</span>
+              </div>
+            </div>
+
+            <div class="range-bar">
+              <select id="sell-range-from" class="range-select tabular" aria-label="From Serial"></select>
+              <span class="range-to-sep">to</span>
+              <select id="sell-range-to" class="range-select tabular" aria-label="To Serial"></select>
+              <button type="button" id="sell-range-btn" class="btn btn-outline-accent btn-sm">Select Range</button>
+              <button type="button" id="sell-clear-btn" class="btn btn-secondary btn-sm">Clear</button>
+            </div>
+
+            <div id="sell-serial-grid" class="serial-grid" aria-label="Available serial tiles"></div>
+
+            <div id="sell-selected-summary" class="selected-summary">
+              <div class="selected-summary-head">
+                <span id="sell-card-count-pill" class="helper-pill tabular">0 selected</span>
+                <span id="sell-summary-auto" class="selected-auto-note tabular"></span>
+              </div>
+              <div id="sell-selected-chips" class="selected-chips"></div>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="sell-donor-name">Donor Name</label>
+              <input
+                type="text"
+                id="sell-donor-name"
+                placeholder="Full name"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="sell-phone">Phone Number <span class="optional-tag">(Optional)</span></label>
+              <input
+                type="tel"
+                id="sell-phone"
+                inputmode="tel"
+                placeholder="Optional"
+              />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <div class="label-row">
+                <label for="sell-agreed">Final / Agreed Amount (₹)</label>
+                <button type="button" id="reset-agreed-btn" class="link-btn hidden">Reset auto</button>
+              </div>
+              <input
+                type="number"
+                id="sell-agreed"
+                class="tabular"
+                min="0"
+                step="1"
+                value="0"
+                required
+              />
+              <span id="sell-agreed-hint" class="field-hint">Auto-calculated, freely editable</span>
+            </div>
+
+            <div class="form-group">
+              <label>Payment Status</label>
+              <div class="status-toggle" role="group" aria-label="Payment Status">
+                <button type="button" class="pay-status-btn active" data-picker="sell" data-status="due">
+                  Due
+                </button>
+                <button type="button" class="pay-status-btn" data-picker="sell" data-status="paid">
+                  Paid
+                </button>
+              </div>
+              <span id="sell-status-hint" class="field-hint">Recorded as Due (₹0 paid now)</span>
+            </div>
+          </div>
+
+          <label class="checkbox-card" for="sell-gate-entry">
+            <input type="checkbox" id="sell-gate-entry" />
+            <div class="checkbox-text">
+              <strong>Allow Gate Entry now</strong>
+              <span>Mark visitor as Allowed at the club gate immediately.</span>
+            </div>
+          </label>
+
+          <button type="submit" id="sell-submit-btn" class="btn btn-primary btn-block btn-lg">
+            <span class="btn-label">Save Card Sale</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Edit Sold Card Modal -->
+  <div id="edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header modal-header-row">
+        <div>
+          <h2 id="edit-modal-title">Edit Sold Card</h2>
+          <p class="modal-subtitle">Update donor details, category, or amounts.</p>
+        </div>
+        <button type="button" id="close-edit-modal" class="modal-close-btn" aria-label="Close edit modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="edit-form" class="modal-body" novalidate>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="edit-serial">Serial No</label>
+            <input type="text" id="edit-serial" class="mono input-readonly" readonly />
+          </div>
+          <div class="form-group">
+            <label for="edit-category">Category</label>
+            <select id="edit-category" required>
+              <option value="General">General (₹500)</option>
+              <option value="VIP">VIP (₹1,000)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="edit-donor-name">Donor Name</label>
+            <input type="text" id="edit-donor-name" placeholder="Full name" required />
+          </div>
+          <div class="form-group">
+            <label for="edit-phone">Phone Number <span class="optional-tag">(Optional)</span></label>
+            <input type="tel" id="edit-phone" inputmode="tel" placeholder="Optional" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="edit-agreed">Agreed Amount (₹)</label>
+            <input type="number" id="edit-agreed" class="tabular" min="0" step="1" required />
+          </div>
+          <div class="form-group">
+            <label for="edit-paid">Paid Amount (₹)</label>
+            <input type="number" id="edit-paid" class="tabular" min="0" step="1" required />
+          </div>
+        </div>
+
+        <p id="edit-balance-preview" class="edit-preview tabular"></p>
+
+        <div class="modal-footer modal-footer-inline">
+          <button type="button" id="cancel-edit-btn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="save-edit-btn" class="btn btn-primary">
+            <span class="btn-label">Save Changes</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Serial Stock Modal -->
+  <div id="stock-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stock-modal-title">
+    <div class="modal-card modal-card-md">
+      <div class="modal-header modal-header-row">
+        <div>
+          <h2 id="stock-modal-title">Generate Card Stock</h2>
+          <p id="stock-available-summary" class="modal-subtitle">Add sequential serial numbers to inventory.</p>
+        </div>
+        <button type="button" id="close-stock-modal" class="modal-close-btn" aria-label="Close stock modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="stock-form" class="modal-body" novalidate>
+        <div class="form-group">
+          <label for="stock-category">Category</label>
+          <select id="stock-category" required>
+            <option value="General">General (₹500)</option>
+            <option value="VIP">VIP (₹1,000)</option>
+          </select>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="stock-start">Start Serial</label>
+            <input type="number" id="stock-start" class="tabular" min="1" step="1" placeholder="e.g. 101" required />
+          </div>
+          <div class="form-group">
+            <label for="stock-end">End Serial</label>
+            <input type="number" id="stock-end" class="tabular" min="1" step="1" placeholder="e.g. 150" required />
+          </div>
+        </div>
+
+        <p id="stock-preview" class="stock-preview tabular hidden"></p>
+
+        <div class="modal-footer modal-footer-inline">
+          <button type="button" id="cancel-stock-btn" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="stock-submit-btn" class="btn btn-primary">
+            <span class="btn-label">Generate Stock</span>
+            <span class="spinner hidden" aria-hidden="true"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Return Card Confirmation Mini-Modal (Single or Bulk) -->
+  <div id="return-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="return-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="return-modal-title">Return Unsold Card?</h2>
+          <p id="return-modal-desc" class="modal-subtitle">Confirm returning card from market.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancel-return-btn" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="confirm-return-btn" class="btn btn-danger">
+          <span class="btn-label">Confirm Return</span>
+          <span class="spinner hidden" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
