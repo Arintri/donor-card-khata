@@ -72,12 +72,21 @@
 
     tabButtons: document.querySelectorAll(".tab-btn"),
     tabPanels: {
+      sell: document.getElementById("tab-panel-sell"),
       due: document.getElementById("tab-panel-due"),
       paid: document.getElementById("tab-panel-paid"),
-      sell: document.getElementById("tab-panel-sell"),
+      reports: document.getElementById("tab-panel-reports"),
     },
     countDue: document.getElementById("count-due"),
     countPaid: document.getElementById("count-paid"),
+
+    // Reports & Print
+    reportCategoryTbody: document.getElementById("report-category-tbody"),
+    reportOperatorTbody: document.getElementById("report-operator-tbody"),
+    printSummaryBtn: document.getElementById("print-summary-btn"),
+    printDueBtn: document.getElementById("print-due-btn"),
+    printPaidBtn: document.getElementById("print-paid-btn"),
+    printReportSheet: document.getElementById("print-report-sheet"),
 
     searchDue: document.getElementById("search-due"),
     searchPaid: document.getElementById("search-paid"),
@@ -447,6 +456,328 @@
   function renderAll() {
     renderDashboard();
     renderSellPicker();
+    renderReports();
+  }
+
+  // ================================
+  // Reports & Print Export
+  // ================================
+  function computeReportData() {
+    const createBucket = (label) => ({
+      label,
+      totalStock: 0,
+      sold: 0,
+      available: 0,
+      agreed: 0,
+      collected: 0,
+      due: 0,
+      gateEntered: 0,
+    });
+
+    const gen = createBucket("General (₹500)");
+    const vip = createBucket("VIP (₹1,000)");
+    const grand = createBucket("Grand Total");
+
+    const operatorMap = new Map();
+
+    state.cards.forEach((c) => {
+      const bucket = c.category.toLowerCase() === "vip" ? vip : gen;
+      const sold = isCardSold(c);
+
+      bucket.totalStock += 1;
+      grand.totalStock += 1;
+
+      if (sold) {
+        bucket.sold += 1;
+        bucket.agreed += c.agreedAmount;
+        bucket.collected += c.paidAmount;
+        bucket.due += c.dueAmount;
+
+        grand.sold += 1;
+        grand.agreed += c.agreedAmount;
+        grand.collected += c.paidAmount;
+        grand.due += c.dueAmount;
+
+        if (isGateEntered(c.gateEntry)) {
+          bucket.gateEntered += 1;
+          grand.gateEntered += 1;
+        }
+
+        const opName = c.issuedBy || "Unassigned";
+        let opRow = operatorMap.get(opName);
+        if (!opRow) {
+          opRow = {
+            operator: opName,
+            cardsSold: 0,
+            collected: 0,
+            pendingDue: 0,
+            totalAgreed: 0,
+          };
+          operatorMap.set(opName, opRow);
+        }
+        opRow.cardsSold += 1;
+        opRow.collected += c.paidAmount;
+        opRow.pendingDue += c.dueAmount;
+        opRow.totalAgreed += c.agreedAmount;
+      } else {
+        bucket.available += 1;
+        grand.available += 1;
+      }
+    });
+
+    const operators = Array.from(operatorMap.values()).sort(
+      (a, b) => b.collected - a.collected || a.operator.localeCompare(b.operator)
+    );
+
+    return {
+      categoryRows: [gen, vip, grand],
+      operators,
+      operatorTotals: {
+        cardsSold: grand.sold,
+        collected: grand.collected,
+        pendingDue: grand.due,
+        totalAgreed: grand.agreed,
+      },
+    };
+  }
+
+  function buildCategorySummaryRowsHtml(categoryRows) {
+    return categoryRows
+      .map((row, idx) => {
+        const isTotal = idx === categoryRows.length - 1;
+        return `
+          <tr class="${isTotal ? "row-grand-total" : ""}">
+            <td><strong>${escapeHtml(row.label)}</strong></td>
+            <td class="num">${row.totalStock.toLocaleString("en-IN")}</td>
+            <td class="num">${row.sold.toLocaleString("en-IN")}</td>
+            <td class="num">${row.available.toLocaleString("en-IN")}</td>
+            <td class="num">${formatCurrency(row.agreed)}</td>
+            <td class="num text-emerald">${formatCurrency(row.collected)}</td>
+            <td class="num text-rose">${formatCurrency(row.due)}</td>
+            <td class="num">${row.gateEntered.toLocaleString("en-IN")}</td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  function buildOperatorSummaryRowsHtml(operators, totals) {
+    if (operators.length === 0) {
+      return `<tr><td colspan="5" class="table-empty-cell">No sold cards recorded yet.</td></tr>`;
+    }
+
+    const rowsHtml = operators
+      .map(
+        (op) => `
+          <tr>
+            <td><strong>${escapeHtml(op.operator)}</strong></td>
+            <td class="num">${op.cardsSold.toLocaleString("en-IN")}</td>
+            <td class="num text-emerald">${formatCurrency(op.collected)}</td>
+            <td class="num text-rose">${formatCurrency(op.pendingDue)}</td>
+            <td class="num">${formatCurrency(op.totalAgreed)}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const totalRowHtml = `
+      <tr class="row-grand-total">
+        <td><strong>Grand Total</strong></td>
+        <td class="num">${totals.cardsSold.toLocaleString("en-IN")}</td>
+        <td class="num text-emerald">${formatCurrency(totals.collected)}</td>
+        <td class="num text-rose">${formatCurrency(totals.pendingDue)}</td>
+        <td class="num">${formatCurrency(totals.totalAgreed)}</td>
+      </tr>
+    `;
+
+    return rowsHtml + totalRowHtml;
+  }
+
+  function renderReports() {
+    const { categoryRows, operators, operatorTotals } = computeReportData();
+    el.reportCategoryTbody.innerHTML = buildCategorySummaryRowsHtml(categoryRows);
+    el.reportOperatorTbody.innerHTML = buildOperatorSummaryRowsHtml(operators, operatorTotals);
+  }
+
+  function printReport(mode) {
+    const nowText = new Date().toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const generatedBy = state.session ? state.session.operator : "Operator";
+
+    const titles = {
+      summary: "Full Stock & Financial Summary",
+      due: "Pending Due Cards List",
+      paid: "Paid Cards Collection List",
+    };
+
+    const headerHtml = `
+      <header class="print-header">
+        <div class="print-header-left">
+          <img src="./club-logo.png" alt="Jateshwar Pragati Sangha" class="print-logo" />
+          <div>
+            <h1 class="print-club-title">Jateshwar Pragati Sangha — Official Donor Card Report</h1>
+            <p class="print-club-sub">${escapeHtml(titles[mode] || "Official Report")}</p>
+          </div>
+        </div>
+        <div class="print-meta">
+          <div>Generated: ${escapeHtml(nowText)}</div>
+          <div>By: ${escapeHtml(generatedBy)}</div>
+        </div>
+      </header>
+    `;
+
+    let bodyHtml = "";
+
+    if (mode === "summary") {
+      const { categoryRows, operators, operatorTotals } = computeReportData();
+      bodyHtml = `
+        <h2 class="print-section-title">Category-Wise Stock &amp; Finance Summary</h2>
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th class="num">Total Stock</th>
+              <th class="num">Sold</th>
+              <th class="num">Available</th>
+              <th class="num">Agreed (₹)</th>
+              <th class="num">Collected (₹)</th>
+              <th class="num">Due (₹)</th>
+              <th class="num">Gate Entered</th>
+            </tr>
+          </thead>
+          <tbody>${buildCategorySummaryRowsHtml(categoryRows)}</tbody>
+        </table>
+
+        <h2 class="print-section-title">Operator-Wise Collection Summary (Cashier Handover)</h2>
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>Operator</th>
+              <th class="num">Cards Sold</th>
+              <th class="num">Collected (₹)</th>
+              <th class="num">Pending Due (₹)</th>
+              <th class="num">Total Agreed (₹)</th>
+            </tr>
+          </thead>
+          <tbody>${buildOperatorSummaryRowsHtml(operators, operatorTotals)}</tbody>
+        </table>
+      `;
+    } else if (mode === "due") {
+      const dueCards = state.cards.filter(isCardDue);
+      let sumAgreed = 0;
+      let sumPaid = 0;
+      let sumDue = 0;
+
+      const rowsHtml =
+        dueCards.length === 0
+          ? `<tr><td colspan="8" class="table-empty-cell">No pending due cards.</td></tr>`
+          : dueCards
+              .map((c) => {
+                sumAgreed += c.agreedAmount;
+                sumPaid += c.paidAmount;
+                sumDue += c.dueAmount;
+                return `
+                  <tr>
+                    <td>#${escapeHtml(c.serialNo)}</td>
+                    <td>${escapeHtml(c.category)}</td>
+                    <td>${escapeHtml(c.donorName)}</td>
+                    <td>${escapeHtml(c.phone || "—")}</td>
+                    <td class="num">${formatCurrency(c.agreedAmount)}</td>
+                    <td class="num">${formatCurrency(c.paidAmount)}</td>
+                    <td class="num"><strong>${formatCurrency(c.dueAmount)}</strong></td>
+                    <td>${escapeHtml(c.issuedBy || "—")}</td>
+                  </tr>
+                `;
+              })
+              .join("") +
+            `
+              <tr class="row-grand-total">
+                <td colspan="4">Total (${dueCards.length} Due Cards)</td>
+                <td class="num">${formatCurrency(sumAgreed)}</td>
+                <td class="num">${formatCurrency(sumPaid)}</td>
+                <td class="num">${formatCurrency(sumDue)}</td>
+                <td></td>
+              </tr>
+            `;
+
+      bodyHtml = `
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>Serial</th>
+              <th>Category</th>
+              <th>Donor Name</th>
+              <th>Phone</th>
+              <th class="num">Agreed (₹)</th>
+              <th class="num">Paid (₹)</th>
+              <th class="num">Due (₹)</th>
+              <th>Operator</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    } else if (mode === "paid") {
+      const paidCards = state.cards.filter(isCardPaid);
+      let sumAgreed = 0;
+      let sumPaid = 0;
+
+      const rowsHtml =
+        paidCards.length === 0
+          ? `<tr><td colspan="8" class="table-empty-cell">No paid cards recorded.</td></tr>`
+          : paidCards
+              .map((c) => {
+                sumAgreed += c.agreedAmount;
+                sumPaid += c.paidAmount;
+                return `
+                  <tr>
+                    <td>#${escapeHtml(c.serialNo)}</td>
+                    <td>${escapeHtml(c.category)}</td>
+                    <td>${escapeHtml(c.donorName)}</td>
+                    <td>${escapeHtml(c.phone || "—")}</td>
+                    <td class="num">${formatCurrency(c.agreedAmount)}</td>
+                    <td class="num"><strong>${formatCurrency(c.paidAmount)}</strong></td>
+                    <td>${escapeHtml(isGateEntered(c.gateEntry) ? c.gateEntry : "Pending")}</td>
+                    <td>${escapeHtml(c.issuedBy || "—")}</td>
+                  </tr>
+                `;
+              })
+              .join("") +
+            `
+              <tr class="row-grand-total">
+                <td colspan="4">Total (${paidCards.length} Paid Cards)</td>
+                <td class="num">${formatCurrency(sumAgreed)}</td>
+                <td class="num">${formatCurrency(sumPaid)}</td>
+                <td colspan="2"></td>
+              </tr>
+            `;
+
+      bodyHtml = `
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>Serial</th>
+              <th>Category</th>
+              <th>Donor Name</th>
+              <th>Phone</th>
+              <th class="num">Agreed (₹)</th>
+              <th class="num">Paid (₹)</th>
+              <th>Gate</th>
+              <th>Operator</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+
+    el.printReportSheet.innerHTML = headerHtml + bodyHtml;
+    window.print();
   }
 
   // ================================
@@ -1573,6 +1904,11 @@
     el.tabButtons.forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
+
+    // Reports Print / PDF
+    el.printSummaryBtn.addEventListener("click", () => printReport("summary"));
+    el.printDueBtn.addEventListener("click", () => printReport("due"));
+    el.printPaidBtn.addEventListener("click", () => printReport("paid"));
 
     // Live Searches
     el.searchDue.addEventListener("input", (e) => {

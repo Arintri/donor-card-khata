@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
-  <meta name="theme-color" content="#0f172a" />
-  <title>Donor Card Khata</title>
+  <meta name="theme-color" content="#0b1b42" />
+  <title>Jateshwar Pragati Sangha — Donor Card Khata</title>
+  <link rel="icon" type="image/png" href="./club-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -14,24 +15,25 @@
   <!-- Toast Notifications -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- PIN Login Screen -->
+  <!-- PIN Login Landing Screen -->
   <main id="login-screen" class="login-screen">
     <div class="login-card">
       <div class="login-brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="2" y="5" width="20" height="14" rx="2" />
-            <line x1="2" y1="10" x2="22" y2="10" />
-            <line x1="6" y1="15" x2="10" y2="15" />
-          </svg>
+        <div class="login-logo-ring">
+          <img
+            src="./club-logo.png"
+            alt="Jateshwar Pragati Sangha Logo"
+            class="login-logo-img"
+          />
         </div>
-        <h1>Donor Card Khata</h1>
-        <p>Social Club Donation Tracker</p>
+        <h1>Jateshwar Pragati Sangha</h1>
+        <p class="login-bn-subtitle" lang="bn">জটেশ্বর প্রগতি সংঘ</p>
+        <span class="login-desk-badge">Official Donor Card &amp; Collection Desk</span>
       </div>
 
       <form id="login-form" class="login-form" novalidate>
         <div class="form-group">
-          <label for="pin-input">Operator PIN</label>
+          <label for="pin-input">Operator Access PIN</label>
           <div class="pin-input-wrap">
             <input
               id="pin-input"
@@ -39,7 +41,7 @@
               inputmode="numeric"
               pattern="[0-9]*"
               autocomplete="one-time-code"
-              placeholder="Enter PIN"
+              placeholder="••••"
               maxlength="12"
               required
             />
@@ -59,11 +61,15 @@
           <p id="login-error" class="field-error hidden" role="alert"></p>
         </div>
 
-        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block btn-lg">
-          <span class="btn-label">Unlock Khata</span>
+        <button type="submit" id="login-submit-btn" class="btn btn-portal btn-block btn-lg">
+          <span class="btn-label">Unlock Portal</span>
           <span class="spinner hidden" aria-hidden="true"></span>
         </button>
       </form>
+
+      <footer class="login-footer">
+        <span>Authorized Club Operators Only</span>
+      </footer>
     </div>
   </main>
 
@@ -73,15 +79,16 @@
     <header class="navbar">
       <div class="navbar-inner">
         <div class="navbar-brand">
-          <div class="navbar-logo" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="5" width="20" height="14" rx="2" />
-              <line x1="2" y1="10" x2="22" y2="10" />
-            </svg>
-          </div>
+          <img
+            src="./club-logo.png"
+            alt="Jateshwar Pragati Sangha"
+            class="navbar-logo-img"
+          />
           <div class="navbar-titles">
-            <span class="navbar-title">Donor Card Khata</span>
+            <span class="navbar-title">Jateshwar Pragati Sangha</span>
             <div class="operator-meta">
+              <span class="navbar-subtitle">Donor Card Khata</span>
+              <span class="meta-dot" aria-hidden="true">•</span>
               <span id="nav-operator-name" class="operator-name">—</span>
               <span id="nav-role-badge" class="role-badge">OPERATOR</span>
             </div>
@@ -167,7 +174,7 @@
         </article>
       </section>
 
-      <!-- 3-Tab Navigation (+ Sell Card first & default active) -->
+      <!-- 4-Tab Navigation (+ Sell Card first & default active) -->
       <nav class="tabs-bar" role="tablist" aria-label="Khata Views">
         <button
           type="button"
@@ -200,6 +207,16 @@
         >
           <span>Paid List</span>
           <span id="count-paid" class="tab-count tabular">0</span>
+        </button>
+        <button
+          type="button"
+          id="tab-btn-reports"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="reports"
+        >
+          <span>Reports</span>
         </button>
       </nav>
 
@@ -382,8 +399,103 @@
           </button>
         </form>
       </section>
+
+      <!-- Tab 4: Reports -->
+      <section id="tab-panel-reports" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-reports">
+        <div class="reports-stack">
+          <!-- Print / PDF Export Controls -->
+          <div class="report-card">
+            <div class="report-card-head">
+              <div>
+                <h2>Print &amp; PDF Reports</h2>
+                <p>Export official formatted reports for Jateshwar Pragati Sangha.</p>
+              </div>
+            </div>
+            <div class="print-actions-grid">
+              <button type="button" id="print-summary-btn" class="btn btn-primary">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9" />
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <rect x="6" y="14" width="12" height="8" />
+                </svg>
+                <span>Print Full Summary</span>
+              </button>
+              <button type="button" id="print-due-btn" class="btn btn-outline-rose">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9" />
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <rect x="6" y="14" width="12" height="8" />
+                </svg>
+                <span>Print Due List</span>
+              </button>
+              <button type="button" id="print-paid-btn" class="btn btn-outline-emerald">
+                <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9" />
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <rect x="6" y="14" width="12" height="8" />
+                </svg>
+                <span>Print Paid List</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Category-Wise Stock & Finance Summary -->
+          <div class="report-card">
+            <div class="report-card-head">
+              <div>
+                <h2>Category-Wise Stock &amp; Finance Summary</h2>
+                <p>Live inventory and collection breakdown across General &amp; VIP cards.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="report-table tabular">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    <th class="num">Total Stock</th>
+                    <th class="num">Sold</th>
+                    <th class="num">Available</th>
+                    <th class="num">Agreed (₹)</th>
+                    <th class="num">Collected (₹)</th>
+                    <th class="num">Due (₹)</th>
+                    <th class="num">Gate Entered</th>
+                  </tr>
+                </thead>
+                <tbody id="report-category-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Operator-Wise Collection Summary -->
+          <div class="report-card">
+            <div class="report-card-head">
+              <div>
+                <h2>Operator-Wise Collection Summary</h2>
+                <p>Cashier handover reconciliation grouped by issuing operator.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="report-table tabular">
+                <thead>
+                  <tr>
+                    <th>Operator</th>
+                    <th class="num">Cards Sold</th>
+                    <th class="num">Collected (₹)</th>
+                    <th class="num">Pending Due (₹)</th>
+                    <th class="num">Total Agreed (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="report-operator-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
+
+  <!-- Dedicated Printable Report Sheet (Visible only in @media print) -->
+  <section id="print-report-sheet" class="print-sheet" aria-hidden="true"></section>
 
   <!-- Edit Sold Card Modal -->
   <div id="edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
