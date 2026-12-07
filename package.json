@@ -1,0 +1,10 @@
+{
+  "name": "donor-card-khata",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jateshwar Pragati Sangha — Donor Card Khata",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "start": "node dev-server.js"
+  }
+}

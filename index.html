@@ -174,7 +174,7 @@
         </article>
       </section>
 
-      <!-- 4-Tab Navigation (+ Sell Card first & default active) -->
+      <!-- 5-Tab Navigation (+ Sell Card first & default active) -->
       <nav class="tabs-bar" role="tablist" aria-label="Khata Views">
         <button
           type="button"
@@ -185,6 +185,17 @@
           data-tab="sell"
         >
           <span>+ Sell Card</span>
+        </button>
+        <button
+          type="button"
+          id="tab-btn-members"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="members"
+        >
+          <span>With Members</span>
+          <span id="count-members" class="tab-count tabular">0</span>
         </button>
         <button
           type="button"
@@ -219,6 +230,227 @@
           <span>Reports</span>
         </button>
       </nav>
+
+      <!-- Tab: With Members (Allotment & Individual Settlement) -->
+      <section id="tab-panel-members" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-members">
+        <!-- Top Action Bar & Collapsible Allot Panel -->
+        <div class="members-top-bar">
+          <div class="members-top-info">
+            <h2>Member Card Allotment</h2>
+            <p>Allot unsold desk stock to club members and record their donor sales.</p>
+          </div>
+          <button type="button" id="toggle-allot-btn" class="btn btn-primary btn-sm">
+            + Allot Cards to Member
+          </button>
+        </div>
+
+        <form id="allot-panel" class="sell-form-card allot-panel hidden" novalidate>
+          <div class="form-header">
+            <h3>Allot Cards to Club Member</h3>
+            <p>Select available serial tiles below and assign them to a member.</p>
+          </div>
+
+          <div class="form-group">
+            <label>Category</label>
+            <div class="category-toggle" role="group" aria-label="Select Allotment Category">
+              <button type="button" class="cat-btn active" data-picker="allot" data-category="General" data-price="500">
+                <span class="cat-title">General</span>
+                <span class="cat-price tabular">₹500</span>
+              </button>
+              <button type="button" class="cat-btn" data-picker="allot" data-category="VIP" data-price="1000">
+                <span class="cat-title">VIP</span>
+                <span class="cat-price tabular">₹1,000</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="serial-picker-box">
+            <div class="picker-top-row">
+              <div class="picker-title-wrap">
+                <span class="picker-title">Select Serial No(s)</span>
+                <span id="allot-picker-avail-pill" class="helper-pill tabular">0 available</span>
+              </div>
+              <div class="tile-legend">
+                <span class="legend-item"><i class="dot dot-avail"></i>Available</span>
+                <span class="legend-item"><i class="dot dot-sel"></i>Selected</span>
+                <span class="legend-item"><i class="dot dot-allotted"></i>With Member</span>
+                <span class="legend-item"><i class="dot dot-sold"></i>Sold</span>
+              </div>
+            </div>
+
+            <div class="range-bar">
+              <select id="allot-range-from" class="range-select tabular" aria-label="Allot From Serial"></select>
+              <span class="range-to-sep">to</span>
+              <select id="allot-range-to" class="range-select tabular" aria-label="Allot To Serial"></select>
+              <button type="button" id="allot-range-btn" class="btn btn-outline-accent btn-sm">Select Range</button>
+              <button type="button" id="allot-clear-btn" class="btn btn-secondary btn-sm">Clear</button>
+            </div>
+
+            <div id="allot-serial-grid" class="serial-grid" aria-label="Allotment serial tiles"></div>
+
+            <div class="selected-summary">
+              <div class="selected-summary-head">
+                <span id="allot-count-pill" class="helper-pill tabular">0 selected</span>
+                <span id="allot-summary-note" class="selected-auto-note tabular"></span>
+              </div>
+              <div id="allot-selected-chips" class="selected-chips"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="allot-member-name">Club Member Name</label>
+            <input
+              type="text"
+              id="allot-member-name"
+              list="member-names-datalist"
+              placeholder="Enter or pick member name"
+              autocomplete="off"
+              required
+            />
+            <datalist id="member-names-datalist"></datalist>
+          </div>
+
+          <div class="allot-form-actions">
+            <button type="button" id="cancel-allot-btn" class="btn btn-secondary">Cancel</button>
+            <button type="submit" id="allot-submit-btn" class="btn btn-primary">
+              <span class="btn-label">Allot Selected Cards</span>
+              <span class="spinner hidden" aria-hidden="true"></span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Member Directory View -->
+        <div id="members-directory-view">
+          <div class="toolbar">
+            <div class="search-bar-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="search"
+                id="search-members"
+                class="search-input"
+                placeholder="Search Member Name..."
+                aria-label="Search Club Members"
+              />
+            </div>
+          </div>
+          <div id="members-list-container" class="members-grid"></div>
+        </div>
+
+        <!-- Individual Member Workspace View -->
+        <div id="member-detail-view" class="hidden">
+          <div class="member-detail-header">
+            <button type="button" id="back-to-members-btn" class="btn btn-secondary btn-sm">
+              &larr; Back to All Members
+            </button>
+            <div class="member-detail-title-row">
+              <h2 id="member-detail-name">—</h2>
+              <div id="member-detail-stats" class="member-detail-stats tabular"></div>
+            </div>
+          </div>
+
+          <!-- Section A: Cards In Hand -->
+          <div class="member-section-card">
+            <div class="member-section-head">
+              <div>
+                <h3>Cards In Hand <span id="member-inhand-badge" class="pill pill-allotted tabular">0</span></h3>
+                <p>Tap unsold cards below to sell to a donor or return to desk stock.</p>
+              </div>
+              <div class="member-hand-quick">
+                <button type="button" id="member-select-all-btn" class="btn btn-outline-accent btn-sm">Select All</button>
+                <button type="button" id="member-clear-sel-btn" class="btn btn-secondary btn-sm">Clear</button>
+              </div>
+            </div>
+
+            <div id="member-hand-grid" class="serial-grid serial-grid-member" aria-label="Member cards in hand"></div>
+
+            <div id="member-hand-actions" class="member-hand-actions hidden">
+              <span id="member-sel-count-pill" class="helper-pill tabular">0 selected</span>
+              <div class="member-hand-btns">
+                <button type="button" id="open-member-sell-btn" class="btn btn-primary btn-sm">
+                  Sell Selected to Donor
+                </button>
+                <button type="button" id="member-return-stock-btn" class="btn btn-outline-rose btn-sm">
+                  Return Unsold to Stock
+                </button>
+              </div>
+            </div>
+
+            <!-- Inline Sell Selected to Donor Form -->
+            <form id="member-sell-form" class="member-sell-drawer hidden" novalidate>
+              <div class="member-sell-head">
+                <h4>Record Donor Sale from <span id="member-sell-from-name"></span></h4>
+                <button type="button" id="close-member-sell-btn" class="link-btn">Cancel</button>
+              </div>
+              <div id="member-sell-chips" class="selected-chips"></div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="member-sell-donor">Donor Name</label>
+                  <input type="text" id="member-sell-donor" placeholder="Full name" required />
+                </div>
+                <div class="form-group">
+                  <label for="member-sell-phone">Phone Number <span class="optional-tag">(Optional)</span></label>
+                  <input type="tel" id="member-sell-phone" inputmode="tel" placeholder="Optional" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <div class="label-row">
+                    <label for="member-sell-agreed">Agreed Amount (₹)</label>
+                    <button type="button" id="member-sell-reset-agreed" class="link-btn hidden">Reset auto</button>
+                  </div>
+                  <input type="number" id="member-sell-agreed" class="tabular" min="0" step="1" value="0" required />
+                </div>
+                <div class="form-group">
+                  <label>Payment Status</label>
+                  <div class="status-toggle" role="group" aria-label="Member Sale Payment Status">
+                    <button type="button" class="pay-status-btn active" data-picker="member" data-status="paid">
+                      Paid
+                    </button>
+                    <button type="button" class="pay-status-btn" data-picker="member" data-status="due">
+                      Due
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="member-sell-partial-group" class="form-group hidden">
+                <label for="member-sell-paid-now">Paid Now (₹) <span class="optional-tag">(0 for full due)</span></label>
+                <input type="number" id="member-sell-paid-now" class="tabular" min="0" step="1" value="0" />
+                <span id="member-sell-due-preview" class="field-hint text-rose tabular"></span>
+              </div>
+
+              <label class="checkbox-card" for="member-sell-gate">
+                <input type="checkbox" id="member-sell-gate" />
+                <div class="checkbox-text">
+                  <strong>Allow Gate Entry now</strong>
+                  <span>Mark donor as Allowed at the club gate immediately.</span>
+                </div>
+              </label>
+
+              <button type="submit" id="member-sell-submit-btn" class="btn btn-emerald btn-block">
+                <span class="btn-label">Confirm Donor Sale</span>
+                <span class="spinner hidden" aria-hidden="true"></span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Section B: Cards Sold by Member -->
+          <div class="member-section-card">
+            <div class="member-section-head">
+              <div>
+                <h3>Cards Sold by <span id="member-sold-heading-name">Member</span></h3>
+                <p>Individual donor sales and cash handover verification.</p>
+              </div>
+            </div>
+            <div id="member-sold-list" class="cards-list"></div>
+          </div>
+        </div>
+      </section>
 
       <!-- Tab 1: Due List -->
       <section id="tab-panel-due" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-due">
@@ -308,6 +540,7 @@
               <div class="tile-legend">
                 <span class="legend-item"><i class="dot dot-avail"></i>Available</span>
                 <span class="legend-item"><i class="dot dot-sel"></i>Selected</span>
+                <span class="legend-item"><i class="dot dot-allotted"></i>With Member</span>
                 <span class="legend-item"><i class="dot dot-sold"></i>Sold</span>
               </div>
             </div>
@@ -454,6 +687,7 @@
                     <th>Category</th>
                     <th class="num">Total Stock</th>
                     <th class="num">Sold</th>
+                    <th class="num">With Members</th>
                     <th class="num">Available</th>
                     <th class="num">Agreed (₹)</th>
                     <th class="num">Collected (₹)</th>
@@ -462,6 +696,31 @@
                   </tr>
                 </thead>
                 <tbody id="report-category-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Member Allotment & Handover Summary -->
+          <div class="report-card">
+            <div class="report-card-head">
+              <div>
+                <h2>Member Allotment &amp; Handover Summary</h2>
+                <p>Cards allotted to club members, remaining in hand, sold, and cash handover.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="report-table tabular">
+                <thead>
+                  <tr>
+                    <th>Member</th>
+                    <th class="num">Total Allotted</th>
+                    <th class="num">In Hand</th>
+                    <th class="num">Sold</th>
+                    <th class="num">Collected (₹)</th>
+                    <th class="num">Donor Due (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="report-member-tbody"></tbody>
               </table>
             </div>
           </div>
