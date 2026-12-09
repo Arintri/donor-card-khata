@@ -27,6 +27,7 @@
     searchDue: "",
     searchPaid: "",
     filterDue: "All",
+    filterDueUrgent: false,
     filterPaid: "All",
     settlingTarget: null, // { type: "group" | "serial", key: string, serialNos: string[], defaultAmount: number }
     activeGroupChip: null, // { mode: "due" | "paid", groupKey: string, serialNo: string }
@@ -137,7 +138,9 @@
     memberSellResetAgreed: document.getElementById("member-sell-reset-agreed"),
     memberSellPartialGroup: document.getElementById("member-sell-partial-group"),
     memberSellPaidNow: document.getElementById("member-sell-paid-now"),
+    memberSellExpectedDate: document.getElementById("member-sell-expected-date"),
     memberSellDuePreview: document.getElementById("member-sell-due-preview"),
+    memberSellRemarks: document.getElementById("member-sell-remarks"),
     memberSellGate: document.getElementById("member-sell-gate"),
     memberSellSubmitBtn: document.getElementById("member-sell-submit-btn"),
 
@@ -155,7 +158,8 @@
 
     searchDue: document.getElementById("search-due"),
     searchPaid: document.getElementById("search-paid"),
-    filterPills: document.querySelectorAll(".filter-pill"),
+    filterPills: document.querySelectorAll(".filter-pill[data-list]"),
+    filterDueUrgentBtn: document.getElementById("filter-due-urgent"),
     dueShowingMeta: document.getElementById("due-showing-meta"),
     paidShowingMeta: document.getElementById("paid-showing-meta"),
     dueListContainer: document.getElementById("due-list-container"),
@@ -178,6 +182,9 @@
     sellAgreedHint: document.getElementById("sell-agreed-hint"),
     resetAgreedBtn: document.getElementById("reset-agreed-btn"),
     sellStatusHint: document.getElementById("sell-status-hint"),
+    sellExpectedDateGroup: document.getElementById("sell-expected-date-group"),
+    sellExpectedDate: document.getElementById("sell-expected-date"),
+    sellRemarks: document.getElementById("sell-remarks"),
     sellGateEntry: document.getElementById("sell-gate-entry"),
     sellSubmitBtn: document.getElementById("sell-submit-btn"),
 
@@ -201,6 +208,9 @@
     editPhone: document.getElementById("edit-phone"),
     editAgreed: document.getElementById("edit-agreed"),
     editPaid: document.getElementById("edit-paid"),
+    editExpectedDateGroup: document.getElementById("edit-expected-date-group"),
+    editExpectedDate: document.getElementById("edit-expected-date"),
+    editRemarks: document.getElementById("edit-remarks"),
     editBalancePreview: document.getElementById("edit-balance-preview"),
     saveEditBtn: document.getElementById("save-edit-btn"),
 
@@ -275,6 +285,50 @@
     return str;
   }
 
+  function getLocalTodayStr() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function normalizeDateYMD(rawVal) {
+    if (!rawVal) return "";
+    const str = String(rawVal).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    const date = new Date(str);
+    if (Number.isNaN(date.getTime())) return "";
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function formatShortDate(ymd) {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd || "";
+    const [y, m, d] = ymd.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  }
+
+  function buildPayDateBadgeHtml(ymd) {
+    if (!ymd) return "";
+    const today = getLocalTodayStr();
+    if (ymd < today) {
+      return `<span class="pay-date-pill pay-date-overdue tabular">Overdue &bull; ${escapeHtml(formatShortDate(ymd))}</span>`;
+    }
+    if (ymd === today) {
+      return `<span class="pay-date-pill pay-date-today">Due Today</span>`;
+    }
+    return `<span class="pay-date-pill pay-date-future tabular">Pay by ${escapeHtml(formatShortDate(ymd))}</span>`;
+  }
+
+  function isUrgentPayDate(ymd) {
+    if (!ymd) return false;
+    return ymd <= getLocalTodayStr();
+  }
+
   function compareSerials(a, b) {
     return String(a).localeCompare(String(b), undefined, {
       numeric: true,
@@ -315,6 +369,12 @@
     const issuedBy = String(
       raw.issuedBy ?? raw.Issued_By ?? raw.issued_by ?? raw.operator ?? ""
     ).trim();
+    const expectedPayDate = normalizeDateYMD(
+      raw.expectedPayDate ?? raw.Expected_Pay_Date ?? raw.expected_pay_date ?? ""
+    );
+    const remarks = String(
+      raw.remarks ?? raw.Remarks ?? raw.notes ?? raw.Notes ?? ""
+    ).trim();
     const timestamp = raw.timestamp ?? raw.Timestamp ?? raw.updatedAt ?? raw.createdAt ?? "";
 
     return {
@@ -329,6 +389,8 @@
       status,
       allottedTo,
       issuedBy,
+      expectedPayDate,
+      remarks,
       timestamp,
     };
   }
@@ -900,12 +962,13 @@
 
       const rowsHtml =
         dueCards.length === 0
-          ? `<tr><td colspan="8" class="table-empty-cell">No pending due cards.</td></tr>`
+          ? `<tr><td colspan="10" class="table-empty-cell">No pending due cards.</td></tr>`
           : dueCards
               .map((c) => {
                 sumAgreed += c.agreedAmount;
                 sumPaid += c.paidAmount;
                 sumDue += c.dueAmount;
+                const expDateText = c.expectedPayDate ? formatShortDate(c.expectedPayDate) : "—";
                 return `
                   <tr>
                     <td>#${escapeHtml(c.serialNo)}</td>
@@ -915,6 +978,8 @@
                     <td class="num">${formatCurrency(c.agreedAmount)}</td>
                     <td class="num">${formatCurrency(c.paidAmount)}</td>
                     <td class="num"><strong>${formatCurrency(c.dueAmount)}</strong></td>
+                    <td>${escapeHtml(expDateText)}</td>
+                    <td>${escapeHtml(c.remarks || "—")}</td>
                     <td>${escapeHtml(c.issuedBy || "—")}</td>
                   </tr>
                 `;
@@ -926,7 +991,7 @@
                 <td class="num">${formatCurrency(sumAgreed)}</td>
                 <td class="num">${formatCurrency(sumPaid)}</td>
                 <td class="num">${formatCurrency(sumDue)}</td>
-                <td></td>
+                <td colspan="3"></td>
               </tr>
             `;
 
@@ -941,6 +1006,8 @@
               <th class="num">Agreed (₹)</th>
               <th class="num">Paid (₹)</th>
               <th class="num">Due (₹)</th>
+              <th>Expected Date</th>
+              <th>Remarks</th>
               <th>Operator</th>
             </tr>
           </thead>
@@ -1068,8 +1135,34 @@
     el.countDue.textContent = dueCards.length;
     el.countPaid.textContent = paidCards.length;
 
-    renderCardList(dueCards, state.searchDue, state.filterDue, el.dueListContainer, el.dueShowingMeta, "due");
-    renderCardList(paidCards, state.searchPaid, state.filterPaid, el.paidListContainer, el.paidShowingMeta, "paid");
+    const urgentGroupCount = groupCardsByDonor(dueCards).filter((g) =>
+      isUrgentPayDate(g.earliestPayDate)
+    ).length;
+    el.filterDueUrgentBtn.textContent =
+      urgentGroupCount > 0
+        ? `Overdue / Due Today (${urgentGroupCount})`
+        : "Overdue / Due Today";
+    el.filterDueUrgentBtn.classList.toggle("active", state.filterDueUrgent);
+    el.filterDueUrgentBtn.setAttribute("aria-pressed", String(state.filterDueUrgent));
+
+    renderCardList(
+      dueCards,
+      state.searchDue,
+      state.filterDue,
+      el.dueListContainer,
+      el.dueShowingMeta,
+      "due",
+      state.filterDueUrgent
+    );
+    renderCardList(
+      paidCards,
+      state.searchPaid,
+      state.filterPaid,
+      el.paidListContainer,
+      el.paidShowingMeta,
+      "paid",
+      false
+    );
   }
 
   function matchesFilters(card, query, categoryFilter) {
@@ -1083,7 +1176,8 @@
     return (
       card.serialNo.toLowerCase().includes(q) ||
       card.donorName.toLowerCase().includes(q) ||
-      card.phone.toLowerCase().includes(q)
+      card.phone.toLowerCase().includes(q) ||
+      card.remarks.toLowerCase().includes(q)
     );
   }
 
@@ -1110,6 +1204,8 @@
           totalDue: 0,
           operators: new Set(),
           viaMembers: new Set(),
+          remarksSet: new Set(),
+          earliestPayDate: "",
           latestTs: "",
         };
         groupMap.set(key, group);
@@ -1121,6 +1217,13 @@
       group.totalDue += card.dueAmount;
       if (card.issuedBy) group.operators.add(card.issuedBy);
       if (card.allottedTo) group.viaMembers.add(card.allottedTo);
+      if (card.remarks) group.remarksSet.add(card.remarks);
+      if (
+        card.expectedPayDate &&
+        (!group.earliestPayDate || card.expectedPayDate < group.earliestPayDate)
+      ) {
+        group.earliestPayDate = card.expectedPayDate;
+      }
       if (card.timestamp && (!group.latestTs || String(card.timestamp) > String(group.latestTs))) {
         group.latestTs = card.timestamp;
       }
@@ -1134,27 +1237,33 @@
     return groups;
   }
 
-  function renderCardList(cards, query, categoryFilter, container, metaEl, mode) {
+  function renderCardList(cards, query, categoryFilter, container, metaEl, mode, urgentOnly = false) {
     const filtered = cards.filter((c) => matchesFilters(c, query, categoryFilter));
-    const groups = groupCardsByDonor(filtered);
+    let groups = groupCardsByDonor(filtered);
+    if (urgentOnly) {
+      groups = groups.filter((g) => isUrgentPayDate(g.earliestPayDate));
+    }
+
+    const visibleCardCount = groups.reduce((sum, g) => sum + g.cards.length, 0);
 
     if (cards.length === 0) {
       metaEl.textContent = "";
-    } else if (filtered.length === cards.length) {
+    } else if (visibleCardCount === cards.length) {
       metaEl.textContent = `${groups.length} ${groups.length === 1 ? "donor" : "donors"} (${cards.length} ${cards.length === 1 ? "card" : "cards"})`;
     } else {
-      metaEl.textContent = `${groups.length} ${groups.length === 1 ? "donor" : "donors"} (${filtered.length} of ${cards.length})`;
+      metaEl.textContent = `${groups.length} ${groups.length === 1 ? "donor" : "donors"} (${visibleCardCount} of ${cards.length})`;
     }
 
     if (groups.length === 0) {
-      const hasFilters = String(query || "").trim() !== "" || categoryFilter !== "All";
+      const hasFilters =
+        String(query || "").trim() !== "" || categoryFilter !== "All" || urgentOnly;
       const title = hasFilters
         ? "No matching cards"
         : mode === "due"
           ? "No pending due cards"
           : "No paid cards yet";
       const sub = hasFilters
-        ? "Try clearing your search or switching the category pill."
+        ? "Try clearing your search or switching the filter chips."
         : mode === "due"
           ? "All sold cards are settled."
           : "Settled cards will appear here.";
@@ -1196,6 +1305,16 @@
 
     const viaBadge = viaText
       ? `<span class="via-pill">Via ${escapeHtml(viaText)}</span>`
+      : "";
+
+    const payDateBadge =
+      isDueMode && group.earliestPayDate
+        ? buildPayDateBadgeHtml(group.earliestPayDate)
+        : "";
+
+    const remarksText = Array.from(group.remarksSet).join(" • ");
+    const remarksStripHtml = remarksText
+      ? `<div class="ticket-remarks-strip">&#128221; ${escapeHtml(remarksText)}</div>`
       : "";
 
     const countBadge =
@@ -1408,6 +1527,7 @@
             </div>
             <div class="donor-subline">
               ${phonePart}
+              ${payDateBadge}
               ${viaBadge}
               ${metaPieces.length ? `<span>${metaPieces.join(" • ")}</span>` : ""}
             </div>
@@ -1424,6 +1544,7 @@
           </div>
         </div>
 
+        ${remarksStripHtml}
         ${financeStripHtml}
         ${perSerialBarHtml}
         ${settleDrawerHtml}
@@ -1629,7 +1750,10 @@
 
   function updateSellStatusHint() {
     const agreed = Math.max(0, Number(el.sellAgreed.value) || 0);
-    if (state.sellPaymentStatus === "paid") {
+    const isPaid = state.sellPaymentStatus === "paid";
+    el.sellExpectedDateGroup.classList.toggle("hidden", isPaid);
+
+    if (isPaid) {
       el.sellStatusHint.textContent = `Recorded as Paid (${formatCurrency(agreed)} received)`;
       el.sellStatusHint.className = "field-hint text-emerald";
     } else {
@@ -1816,6 +1940,11 @@
     const phonePart = card.phone
       ? `<a class="donor-phone tabular" href="tel:${escapeHtml(cleanTel)}">${escapeHtml(card.phone)}</a>`
       : "";
+    const payDateBadge =
+      isDue && card.expectedPayDate ? buildPayDateBadgeHtml(card.expectedPayDate) : "";
+    const remarksStripHtml = card.remarks
+      ? `<div class="ticket-remarks-strip">&#128221; ${escapeHtml(card.remarks)}</div>`
+      : "";
 
     const isSettling =
       isDue &&
@@ -1883,6 +2012,7 @@
             <h3 class="donor-name">${escapeHtml(card.donorName)}</h3>
             <div class="donor-subline">
               ${phonePart}
+              ${payDateBadge}
               ${card.issuedBy ? `<span>By ${escapeHtml(card.issuedBy)}</span>` : ""}
             </div>
           </div>
@@ -1891,6 +2021,7 @@
             <span class="amount-sub">${isDue ? `Due of ${formatCurrency(card.agreedAmount)}` : "Paid"}</span>
           </div>
         </div>
+        ${remarksStripHtml}
         ${settleDrawerHtml}
         <div class="card-actions">${settleBtn}${gateBtn}${editBtn}${returnBtn}</div>
       </article>
@@ -1990,6 +2121,8 @@
     const agreedAmount = Number(el.memberSellAgreed.value);
     const isPaid = state.memberSellPayStatus === "paid";
     const paidAmount = isPaid ? agreedAmount : Math.max(0, Number(el.memberSellPaidNow.value) || 0);
+    const expectedPayDate = !isPaid ? el.memberSellExpectedDate.value.trim() : "";
+    const remarks = el.memberSellRemarks.value.trim();
     const allowGateEntry = el.memberSellGate.checked;
 
     if (!donorName) {
@@ -2027,6 +2160,8 @@
         paidAmount,
         isPaid,
         allowGateEntry,
+        expectedPayDate,
+        remarks,
         operator: state.session.operator,
       });
 
@@ -2340,6 +2475,8 @@
     const paid = Math.max(0, Number(el.editPaid.value) || 0);
     const due = Math.max(0, agreed - paid);
 
+    el.editExpectedDateGroup.classList.toggle("hidden", due === 0);
+
     if (due === 0) {
       el.editBalancePreview.textContent = `Status after save: Paid (${formatCurrency(paid)} paid, ₹0 due)`;
       el.editBalancePreview.className = "edit-preview preview-paid tabular";
@@ -2359,6 +2496,8 @@
     el.editPhone.value = card.phone;
     el.editAgreed.value = String(card.agreedAmount);
     el.editPaid.value = String(card.paidAmount);
+    el.editExpectedDate.value = card.expectedPayDate || "";
+    el.editRemarks.value = card.remarks || "";
     updateEditBalancePreview();
 
     el.editModal.classList.remove("hidden");
@@ -2379,6 +2518,8 @@
     const phone = el.editPhone.value.trim();
     const agreedAmount = Number(el.editAgreed.value);
     const paidAmount = Number(el.editPaid.value);
+    const expectedPayDate = paidAmount < agreedAmount ? el.editExpectedDate.value.trim() : "";
+    const remarks = el.editRemarks.value.trim();
 
     if (!donorName) {
       showToast("Please enter Donor Name.", "error");
@@ -2408,6 +2549,8 @@
         phone,
         agreedAmount,
         paidAmount,
+        expectedPayDate,
+        remarks,
         operator: state.session.operator,
       });
       showToast(res.message || `Updated card #${serialNo}.`, "success");
@@ -2513,7 +2656,10 @@
     const donorName = el.sellDonorName.value.trim();
     const phone = el.sellPhone.value.trim();
     const agreedAmount = Number(el.sellAgreed.value);
-    const paidAmount = state.sellPaymentStatus === "paid" ? agreedAmount : 0;
+    const isPaid = state.sellPaymentStatus === "paid";
+    const paidAmount = isPaid ? agreedAmount : 0;
+    const expectedPayDate = !isPaid ? el.sellExpectedDate.value.trim() : "";
+    const remarks = el.sellRemarks.value.trim();
     const gateEntry = el.sellGateEntry.checked;
 
     if (serialNos.length === 0) {
@@ -2542,6 +2688,8 @@
         agreedAmount,
         paidAmount,
         gateEntry,
+        expectedPayDate,
+        remarks,
         operator: state.session.operator,
       });
 
@@ -2659,6 +2807,11 @@
         if (list === "paid") state.filterPaid = cat;
         renderDashboard();
       });
+    });
+
+    el.filterDueUrgentBtn.addEventListener("click", () => {
+      state.filterDueUrgent = !state.filterDueUrgent;
+      renderDashboard();
     });
 
     // Due & Paid Card Actions

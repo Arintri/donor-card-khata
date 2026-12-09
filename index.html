@@ -418,10 +418,26 @@
                 </div>
               </div>
 
-              <div id="member-sell-partial-group" class="form-group hidden">
-                <label for="member-sell-paid-now">Paid Now (₹) <span class="optional-tag">(0 for full due)</span></label>
-                <input type="number" id="member-sell-paid-now" class="tabular" min="0" step="1" value="0" />
-                <span id="member-sell-due-preview" class="field-hint text-rose tabular"></span>
+              <div id="member-sell-partial-group" class="form-row-2 hidden">
+                <div class="form-group">
+                  <label for="member-sell-paid-now">Paid Now (₹) <span class="optional-tag">(0 for full due)</span></label>
+                  <input type="number" id="member-sell-paid-now" class="tabular" min="0" step="1" value="0" />
+                  <span id="member-sell-due-preview" class="field-hint text-rose tabular"></span>
+                </div>
+                <div class="form-group">
+                  <label for="member-sell-expected-date">Expected Payment Date <span class="optional-tag">(Optional)</span></label>
+                  <input type="date" id="member-sell-expected-date" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="member-sell-remarks">Notes / Remarks <span class="optional-tag">(Optional)</span></label>
+                <input
+                  type="text"
+                  id="member-sell-remarks"
+                  maxlength="140"
+                  placeholder="e.g. Subhajit's reference, will pay at gate"
+                />
               </div>
 
               <label class="checkbox-card" for="member-sell-gate">
@@ -473,6 +489,9 @@
               <button type="button" class="filter-pill active" data-list="due" data-cat="All">All</button>
               <button type="button" class="filter-pill" data-list="due" data-cat="General">General</button>
               <button type="button" class="filter-pill" data-list="due" data-cat="VIP">VIP</button>
+              <button type="button" id="filter-due-urgent" class="filter-pill filter-pill-urgent" aria-pressed="false">
+                Overdue / Due Today
+              </button>
             </div>
             <span id="due-showing-meta" class="showing-meta tabular"></span>
           </div>
@@ -615,6 +634,23 @@
                 </button>
               </div>
               <span id="sell-status-hint" class="field-hint">Recorded as Due (₹0 paid now)</span>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div id="sell-expected-date-group" class="form-group">
+              <label for="sell-expected-date">Expected Payment Date <span class="optional-tag">(Optional)</span></label>
+              <input type="date" id="sell-expected-date" />
+            </div>
+
+            <div class="form-group">
+              <label for="sell-remarks">Notes / Remarks <span class="optional-tag">(Optional)</span></label>
+              <input
+                type="text"
+                id="sell-remarks"
+                maxlength="140"
+                placeholder="e.g. Subhajit's reference, will pay at gate"
+              />
             </div>
           </div>
 
@@ -806,6 +842,22 @@
           <div class="form-group">
             <label for="edit-paid">Paid Amount (₹)</label>
             <input type="number" id="edit-paid" class="tabular" min="0" step="1" required />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div id="edit-expected-date-group" class="form-group">
+            <label for="edit-expected-date">Expected Payment Date <span class="optional-tag">(Optional)</span></label>
+            <input type="date" id="edit-expected-date" />
+          </div>
+          <div class="form-group">
+            <label for="edit-remarks">Notes / Remarks <span class="optional-tag">(Optional)</span></label>
+            <input
+              type="text"
+              id="edit-remarks"
+              maxlength="140"
+              placeholder="e.g. Subhajit's reference, will pay at gate"
+            />
           </div>
         </div>
 
