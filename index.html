@@ -145,28 +145,82 @@
     <main class="main-container">
       <!-- Top KPI Summary Strip -->
       <section class="kpi-grid" aria-label="Summary Dashboard">
-        <article class="kpi-card">
-          <span class="kpi-label">General (₹500)</span>
-          <strong id="kpi-gen-avail" class="kpi-value tabular">0 Available</strong>
+        <article class="kpi-card kpi-card-blue">
+          <div class="kpi-head">
+            <span class="kpi-label">General (₹500)</span>
+            <span class="kpi-icon-box kpi-icon-blue" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                <path d="M13 5v2" /><path d="M13 17v2" /><path d="M13 11v2" />
+              </svg>
+            </span>
+          </div>
+          <strong id="kpi-gen-avail" class="kpi-value text-blue tabular">0 Available</strong>
           <span id="kpi-gen-sub" class="kpi-sub tabular">0 Sold / 0 Total</span>
         </article>
         <article class="kpi-card kpi-card-vip">
-          <span class="kpi-label">VIP (₹1,000)</span>
+          <div class="kpi-head">
+            <span class="kpi-label">VIP (₹1,000)</span>
+            <span class="kpi-icon-box kpi-icon-vip" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+                <path d="M5 21h14" />
+              </svg>
+            </span>
+          </div>
           <strong id="kpi-vip-avail" class="kpi-value text-vip tabular">0 Available</strong>
           <span id="kpi-vip-sub" class="kpi-sub tabular">0 Sold / 0 Total</span>
         </article>
+        <article class="kpi-card kpi-card-diamond">
+          <div class="kpi-head">
+            <span class="kpi-label">Diamond (Custom)</span>
+            <span class="kpi-icon-box kpi-icon-diamond" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 3h12l4 6-10 13L2 9Z" />
+                <path d="M11 3 8 9l4 13 4-13-3-6" />
+                <path d="M2 9h20" />
+              </svg>
+            </span>
+          </div>
+          <strong id="kpi-dia-sold" class="kpi-value text-diamond tabular">0 Sold</strong>
+          <span id="kpi-dia-sub" class="kpi-sub tabular">0 With Members</span>
+        </article>
         <article class="kpi-card kpi-card-emerald">
-          <span class="kpi-label">Collected (₹)</span>
+          <div class="kpi-head">
+            <span class="kpi-label">Collected (₹)</span>
+            <span class="kpi-icon-box kpi-icon-emerald" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+                <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+              </svg>
+            </span>
+          </div>
           <strong id="kpi-paid" class="kpi-value text-emerald tabular">₹0</strong>
           <span id="kpi-paid-sub" class="kpi-sub tabular">0 settled</span>
         </article>
         <article class="kpi-card kpi-card-rose">
-          <span class="kpi-label">Due Amount (₹)</span>
+          <div class="kpi-head">
+            <span class="kpi-label">Due Amount (₹)</span>
+            <span class="kpi-icon-box kpi-icon-rose" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </span>
+          </div>
           <strong id="kpi-due" class="kpi-value text-rose tabular">₹0</strong>
           <span id="kpi-due-sub" class="kpi-sub text-rose-muted tabular">0 cards due</span>
         </article>
         <article class="kpi-card kpi-card-gate">
-          <span class="kpi-label">Gate Entered</span>
+          <div class="kpi-head">
+            <span class="kpi-label">Gate Entered</span>
+            <span class="kpi-icon-box kpi-icon-gate" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+                <path d="m9 12 2 2 4-4" />
+              </svg>
+            </span>
+          </div>
           <div class="kpi-gate-inline">
             <strong id="kpi-gate" class="kpi-value tabular">0</strong>
             <span id="kpi-gate-sub" class="kpi-sub tabular">allowed at gate</span>
@@ -184,49 +238,73 @@
           aria-selected="true"
           data-tab="sell"
         >
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+            <path d="M9 12h6" /><path d="M12 9v6" />
+          </svg>
           <span>+ Sell Card</span>
         </button>
         <button
           type="button"
           id="tab-btn-members"
-          class="tab-btn"
+          class="tab-btn tab-btn-members"
           role="tab"
           aria-selected="false"
           data-tab="members"
         >
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
           <span>With Members</span>
-          <span id="count-members" class="tab-count tabular">0</span>
+          <span id="count-members" class="tab-count tab-count-amber tabular">0</span>
         </button>
         <button
           type="button"
           id="tab-btn-due"
-          class="tab-btn"
+          class="tab-btn tab-btn-due"
           role="tab"
           aria-selected="false"
           data-tab="due"
         >
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
           <span>Due List</span>
-          <span id="count-due" class="tab-count tabular">0</span>
+          <span id="count-due" class="tab-count tab-count-rose tabular">0</span>
         </button>
         <button
           type="button"
           id="tab-btn-paid"
-          class="tab-btn"
+          class="tab-btn tab-btn-paid"
           role="tab"
           aria-selected="false"
           data-tab="paid"
         >
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
           <span>Paid List</span>
-          <span id="count-paid" class="tab-count tabular">0</span>
+          <span id="count-paid" class="tab-count tab-count-emerald tabular">0</span>
         </button>
         <button
           type="button"
           id="tab-btn-reports"
-          class="tab-btn"
+          class="tab-btn tab-btn-reports"
           role="tab"
           aria-selected="false"
           data-tab="reports"
         >
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
           <span>Reports</span>
         </button>
       </nav>
@@ -252,19 +330,39 @@
 
           <div class="form-group">
             <label>Category</label>
-            <div class="category-toggle" role="group" aria-label="Select Allotment Category">
-              <button type="button" class="cat-btn active" data-picker="allot" data-category="General" data-price="500">
-                <span class="cat-title">General</span>
+            <div class="category-toggle category-toggle-3" role="group" aria-label="Select Allotment Category">
+              <button type="button" class="cat-btn cat-btn-general active" data-picker="allot" data-category="General" data-price="500">
+                <span class="cat-title">
+                  <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                  </svg>
+                  General
+                </span>
                 <span class="cat-price tabular">₹500</span>
               </button>
-              <button type="button" class="cat-btn" data-picker="allot" data-category="VIP" data-price="1000">
-                <span class="cat-title">VIP</span>
+              <button type="button" class="cat-btn cat-btn-vip" data-picker="allot" data-category="VIP" data-price="1000">
+                <span class="cat-title">
+                  <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+                  </svg>
+                  VIP
+                </span>
                 <span class="cat-price tabular">₹1,000</span>
+              </button>
+              <button type="button" class="cat-btn cat-btn-diamond" data-picker="allot" data-category="Diamond" data-price="0">
+                <span class="cat-title">
+                  <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 3h12l4 6-10 13L2 9Z" />
+                    <path d="M2 9h20" />
+                  </svg>
+                  Diamond
+                </span>
+                <span class="cat-price">Custom ₹</span>
               </button>
             </div>
           </div>
 
-          <div class="serial-picker-box">
+          <div id="allot-stock-picker-box" class="serial-picker-box">
             <div class="picker-top-row">
               <div class="picker-title-wrap">
                 <span class="picker-title">Select Serial No(s)</span>
@@ -295,6 +393,22 @@
               </div>
               <div id="allot-selected-chips" class="selected-chips"></div>
             </div>
+          </div>
+
+          <!-- Manual Serial Input for Diamond Allotment -->
+          <div id="allot-manual-serial-box" class="form-group hidden">
+            <div class="label-row">
+              <label for="allot-manual-serials">Manual Serial Number(s) <span class="pill pill-diamond">Diamond</span></label>
+              <span id="allot-manual-count-pill" class="helper-pill tabular">0 serials</span>
+            </div>
+            <input
+              type="text"
+              id="allot-manual-serials"
+              class="mono"
+              placeholder="e.g. D-01, D-02, D-03"
+              autocomplete="off"
+            />
+            <span class="field-hint">Enter one or comma-separated serial numbers (no pre-generated stock required).</span>
           </div>
 
           <div class="form-group">
@@ -403,7 +517,7 @@
                     <label for="member-sell-agreed">Agreed Amount (₹)</label>
                     <button type="button" id="member-sell-reset-agreed" class="link-btn hidden">Reset auto</button>
                   </div>
-                  <input type="number" id="member-sell-agreed" class="tabular" min="0" step="1" value="0" required />
+                  <input type="number" id="member-sell-agreed" class="tabular" min="0" step="1" value="0" />
                 </div>
                 <div class="form-group">
                   <label>Payment Status</label>
@@ -489,6 +603,7 @@
               <button type="button" class="filter-pill active" data-list="due" data-cat="All">All</button>
               <button type="button" class="filter-pill" data-list="due" data-cat="General">General</button>
               <button type="button" class="filter-pill" data-list="due" data-cat="VIP">VIP</button>
+              <button type="button" class="filter-pill" data-list="due" data-cat="Diamond">Diamond</button>
               <button type="button" id="filter-due-urgent" class="filter-pill filter-pill-urgent" aria-pressed="false">
                 Overdue / Due Today
               </button>
@@ -520,6 +635,7 @@
               <button type="button" class="filter-pill active" data-list="paid" data-cat="All">All</button>
               <button type="button" class="filter-pill" data-list="paid" data-cat="General">General</button>
               <button type="button" class="filter-pill" data-list="paid" data-cat="VIP">VIP</button>
+              <button type="button" class="filter-pill" data-list="paid" data-cat="Diamond">Diamond</button>
             </div>
             <span id="paid-showing-meta" class="showing-meta tabular"></span>
           </div>
@@ -537,20 +653,40 @@
 
           <div class="form-group">
             <label>Category</label>
-            <div class="category-toggle" role="group" aria-label="Select Card Category">
-              <button type="button" class="cat-btn active" data-picker="sell" data-category="General" data-price="500">
-                <span class="cat-title">General</span>
+            <div class="category-toggle category-toggle-3" role="group" aria-label="Select Card Category">
+              <button type="button" class="cat-btn cat-btn-general active" data-picker="sell" data-category="General" data-price="500">
+                <span class="cat-title">
+                  <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                  </svg>
+                  General
+                </span>
                 <span class="cat-price tabular">₹500</span>
               </button>
-              <button type="button" class="cat-btn" data-picker="sell" data-category="VIP" data-price="1000">
-                <span class="cat-title">VIP</span>
+              <button type="button" class="cat-btn cat-btn-vip" data-picker="sell" data-category="VIP" data-price="1000">
+                <span class="cat-title">
+                  <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+                  </svg>
+                  VIP
+                </span>
                 <span class="cat-price tabular">₹1,000</span>
+              </button>
+              <button type="button" class="cat-btn cat-btn-diamond" data-picker="sell" data-category="Diamond" data-price="0">
+                <span class="cat-title">
+                  <svg class="cat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 3h12l4 6-10 13L2 9Z" />
+                    <path d="M2 9h20" />
+                  </svg>
+                  Diamond
+                </span>
+                <span class="cat-price">Custom ₹</span>
               </button>
             </div>
           </div>
 
           <!-- IRCTC-Style Highlightable Serial Picker -->
-          <div class="serial-picker-box">
+          <div id="sell-stock-picker-box" class="serial-picker-box">
             <div class="picker-top-row">
               <div class="picker-title-wrap">
                 <span class="picker-title">Select Serial No(s)</span>
@@ -581,6 +717,22 @@
               </div>
               <div id="sell-selected-chips" class="selected-chips"></div>
             </div>
+          </div>
+
+          <!-- Manual Serial Input for Diamond -->
+          <div id="sell-manual-serial-box" class="form-group hidden">
+            <div class="label-row">
+              <label for="sell-manual-serials">Manual Serial Number(s) <span class="pill pill-diamond">Diamond</span></label>
+              <span id="sell-manual-count-pill" class="helper-pill tabular">0 serials</span>
+            </div>
+            <input
+              type="text"
+              id="sell-manual-serials"
+              class="mono"
+              placeholder="e.g. D-01 or D-01, D-02"
+              autocomplete="off"
+            />
+            <span class="field-hint">Enter one or comma-separated serial numbers</span>
           </div>
 
           <div class="form-row-2">
@@ -618,7 +770,6 @@
                 min="0"
                 step="1"
                 value="0"
-                required
               />
               <span id="sell-agreed-hint" class="field-hint">Auto-calculated, freely editable</span>
             </div>
@@ -819,6 +970,7 @@
             <select id="edit-category" required>
               <option value="General">General (₹500)</option>
               <option value="VIP">VIP (₹1,000)</option>
+              <option value="Diamond">Diamond (Custom ₹)</option>
             </select>
           </div>
         </div>
@@ -837,7 +989,7 @@
         <div class="form-row-2">
           <div class="form-group">
             <label for="edit-agreed">Agreed Amount (₹)</label>
-            <input type="number" id="edit-agreed" class="tabular" min="0" step="1" required />
+            <input type="number" id="edit-agreed" class="tabular" min="0" step="1" placeholder="Optional — leave blank if not finalized" />
           </div>
           <div class="form-group">
             <label for="edit-paid">Paid Amount (₹)</label>

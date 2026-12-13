@@ -8,7 +8,49 @@
   const CATEGORY_PRICES = {
     General: 500,
     VIP: 1000,
+    Diamond: 0,
   };
+
+  function normalizeCategory(category) {
+    const lower = String(category || "").trim().toLowerCase();
+    if (lower === "diamond") return "Diamond";
+    if (lower === "vip") return "VIP";
+    return "General";
+  }
+
+  function parseManualSerials(rawValue) {
+    const seen = new Set();
+    const list = [];
+    String(rawValue || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .forEach((s) => {
+        const key = s.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          list.push(s);
+        }
+      });
+    return list;
+  }
+
+  function findConflictingSerials(serialNos) {
+    const wanted = new Map();
+    serialNos.forEach((s) => wanted.set(String(s).trim().toLowerCase(), s));
+    const conflicts = [];
+    state.cards.forEach((c) => {
+      const key = String(c.serialNo || "").trim().toLowerCase();
+      if (!wanted.has(key)) return;
+      if (isCardSold(c) || isCardAllotted(c)) {
+        conflicts.push({
+          serialNo: c.serialNo,
+          status: isCardSold(c) ? `Sold to ${c.donorName || "Donor"}` : `With ${c.allottedTo || "Member"}`,
+        });
+      }
+    });
+    return conflicts;
+  }
 
   const CHECKMARK_SVG = `
     <span class="tile-check" aria-hidden="true">
@@ -17,6 +59,15 @@
       </svg>
     </span>
   `;
+
+  const ICONS = {
+    settle: `<svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>`,
+    gate: `<svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" /></svg>`,
+    edit: `<svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" /></svg>`,
+    returnCard: `<svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>`,
+    note: `<svg class="note-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>`,
+    userMini: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>`,
+  };
 
   // Application State
   const state = {
@@ -75,6 +126,8 @@
     kpiGenSub: document.getElementById("kpi-gen-sub"),
     kpiVipAvail: document.getElementById("kpi-vip-avail"),
     kpiVipSub: document.getElementById("kpi-vip-sub"),
+    kpiDiaSold: document.getElementById("kpi-dia-sold"),
+    kpiDiaSub: document.getElementById("kpi-dia-sub"),
     kpiPaid: document.getElementById("kpi-paid"),
     kpiPaidSub: document.getElementById("kpi-paid-sub"),
     kpiDue: document.getElementById("kpi-due"),
@@ -97,6 +150,10 @@
     // With Members DOM
     toggleAllotBtn: document.getElementById("toggle-allot-btn"),
     allotPanel: document.getElementById("allot-panel"),
+    allotStockPickerBox: document.getElementById("allot-stock-picker-box"),
+    allotManualSerialBox: document.getElementById("allot-manual-serial-box"),
+    allotManualSerials: document.getElementById("allot-manual-serials"),
+    allotManualCountPill: document.getElementById("allot-manual-count-pill"),
     allotPickerAvailPill: document.getElementById("allot-picker-avail-pill"),
     allotRangeFrom: document.getElementById("allot-range-from"),
     allotRangeTo: document.getElementById("allot-range-to"),
@@ -167,6 +224,10 @@
 
     // Sell Form & Picker
     sellForm: document.getElementById("sell-card-form"),
+    sellStockPickerBox: document.getElementById("sell-stock-picker-box"),
+    sellManualSerialBox: document.getElementById("sell-manual-serial-box"),
+    sellManualSerials: document.getElementById("sell-manual-serials"),
+    sellManualCountPill: document.getElementById("sell-manual-count-pill"),
     sellPickerAvailPill: document.getElementById("sell-picker-avail-pill"),
     sellRangeFrom: document.getElementById("sell-range-from"),
     sellRangeTo: document.getElementById("sell-range-to"),
@@ -412,7 +473,12 @@
   function isCardDue(card) {
     if (!isCardSold(card)) return false;
     const st = card.status.toLowerCase();
-    return card.dueAmount > 0 || st === "due" || st === "partial";
+    return (
+      card.dueAmount > 0 ||
+      st === "due" ||
+      st === "partial" ||
+      (card.agreedAmount === 0 && card.paidAmount === 0 && st !== "paid")
+    );
   }
 
   function isCardPaid(card) {
@@ -678,8 +744,9 @@
   // Reports & Print Export
   // ================================
   function computeReportData() {
-    const createBucket = (label) => ({
+    const createBucket = (label, isManual = false) => ({
       label,
+      isManual,
       totalStock: 0,
       sold: 0,
       withMembers: 0,
@@ -692,17 +759,21 @@
 
     const gen = createBucket("General (₹500)");
     const vip = createBucket("VIP (₹1,000)");
+    const dia = createBucket("Diamond (Custom ₹)", true);
     const grand = createBucket("Grand Total");
 
     const operatorMap = new Map();
 
     state.cards.forEach((c) => {
-      const bucket = c.category.toLowerCase() === "vip" ? vip : gen;
+      const normCat = normalizeCategory(c.category);
+      const bucket = normCat === "Diamond" ? dia : normCat === "VIP" ? vip : gen;
       const sold = isCardSold(c);
       const allotted = isCardAllotted(c);
 
-      bucket.totalStock += 1;
-      grand.totalStock += 1;
+      if (!bucket.isManual) {
+        bucket.totalStock += 1;
+        grand.totalStock += 1;
+      }
 
       if (sold) {
         bucket.sold += 1;
@@ -739,7 +810,7 @@
       } else if (allotted) {
         bucket.withMembers += 1;
         grand.withMembers += 1;
-      } else {
+      } else if (!bucket.isManual) {
         bucket.available += 1;
         grand.available += 1;
       }
@@ -763,7 +834,7 @@
     );
 
     return {
-      categoryRows: [gen, vip, grand],
+      categoryRows: [gen, vip, dia, grand],
       members,
       memberTotals,
       operators,
@@ -780,13 +851,15 @@
     return categoryRows
       .map((row, idx) => {
         const isTotal = idx === categoryRows.length - 1;
+        const stockText = row.isManual ? "Manual" : row.totalStock.toLocaleString("en-IN");
+        const availText = row.isManual ? "Manual" : row.available.toLocaleString("en-IN");
         return `
           <tr class="${isTotal ? "row-grand-total" : ""}">
             <td><strong>${escapeHtml(row.label)}</strong></td>
-            <td class="num">${row.totalStock.toLocaleString("en-IN")}</td>
+            <td class="num">${stockText}</td>
             <td class="num">${row.sold.toLocaleString("en-IN")}</td>
             <td class="num">${row.withMembers.toLocaleString("en-IN")}</td>
-            <td class="num">${row.available.toLocaleString("en-IN")}</td>
+            <td class="num">${availText}</td>
             <td class="num">${formatCurrency(row.agreed)}</td>
             <td class="num text-emerald">${formatCurrency(row.collected)}</td>
             <td class="num text-rose">${formatCurrency(row.due)}</td>
@@ -969,15 +1042,16 @@
                 sumPaid += c.paidAmount;
                 sumDue += c.dueAmount;
                 const expDateText = c.expectedPayDate ? formatShortDate(c.expectedPayDate) : "—";
+                const isTbd = c.agreedAmount === 0 && c.dueAmount === 0;
                 return `
                   <tr>
                     <td>#${escapeHtml(c.serialNo)}</td>
                     <td>${escapeHtml(c.category)}</td>
                     <td>${escapeHtml(c.donorName)}</td>
                     <td>${escapeHtml(c.phone || "—")}</td>
-                    <td class="num">${formatCurrency(c.agreedAmount)}</td>
+                    <td class="num">${isTbd ? "TBD" : formatCurrency(c.agreedAmount)}</td>
                     <td class="num">${formatCurrency(c.paidAmount)}</td>
-                    <td class="num"><strong>${formatCurrency(c.dueAmount)}</strong></td>
+                    <td class="num"><strong>${isTbd ? "Amount TBD" : formatCurrency(c.dueAmount)}</strong></td>
                     <td>${escapeHtml(expDateText)}</td>
                     <td>${escapeHtml(c.remarks || "—")}</td>
                     <td>${escapeHtml(c.issuedBy || "—")}</td>
@@ -1082,12 +1156,17 @@
     let vipAvail = 0;
     let vipSold = 0;
     let vipAllotted = 0;
+    let diaSold = 0;
+    let diaAllotted = 0;
 
     state.cards.forEach((c) => {
-      const isVip = c.category.toLowerCase() === "vip";
+      const normCat = normalizeCategory(c.category);
       const sold = isCardSold(c);
       const allotted = isCardAllotted(c);
-      if (isVip) {
+      if (normCat === "Diamond") {
+        if (sold) diaSold += 1;
+        else if (allotted) diaAllotted += 1;
+      } else if (normCat === "VIP") {
         if (sold) vipSold += 1;
         else if (allotted) vipAllotted += 1;
         else vipAvail += 1;
@@ -1100,7 +1179,7 @@
 
     const genTotal = genAvail + genSold + genAllotted;
     const vipTotal = vipAvail + vipSold + vipAllotted;
-    const totalAllotted = genAllotted + vipAllotted;
+    const totalAllotted = genAllotted + vipAllotted + diaAllotted;
 
     const soldCards = state.cards.filter(isCardSold);
 
@@ -1123,6 +1202,8 @@
     el.kpiGenSub.textContent = `${genSold.toLocaleString("en-IN")} Sold • ${genAllotted.toLocaleString("en-IN")} With Members / ${genTotal.toLocaleString("en-IN")} Total`;
     el.kpiVipAvail.textContent = `${vipAvail.toLocaleString("en-IN")} Available`;
     el.kpiVipSub.textContent = `${vipSold.toLocaleString("en-IN")} Sold • ${vipAllotted.toLocaleString("en-IN")} With Members / ${vipTotal.toLocaleString("en-IN")} Total`;
+    el.kpiDiaSold.textContent = `${diaSold.toLocaleString("en-IN")} Sold`;
+    el.kpiDiaSub.textContent = `${diaAllotted.toLocaleString("en-IN")} With Members • Custom ₹`;
 
     el.kpiPaid.textContent = formatCurrency(totalPaid);
     el.kpiPaidSub.textContent = `${paidCards.length} settled`;
@@ -1314,7 +1395,7 @@
 
     const remarksText = Array.from(group.remarksSet).join(" • ");
     const remarksStripHtml = remarksText
-      ? `<div class="ticket-remarks-strip">&#128221; ${escapeHtml(remarksText)}</div>`
+      ? `<div class="ticket-remarks-strip">${ICONS.note}<span>${escapeHtml(remarksText)}</span></div>`
       : "";
 
     const countBadge =
@@ -1322,11 +1403,18 @@
         ? `<span class="group-count-pill tabular">${group.cards.length} cards</span>`
         : "";
 
-    const headerPrimaryAmount = isDueMode
-      ? formatCurrency(group.totalDue)
-      : formatCurrency(group.totalPaid);
-    const headerAmountClass = isDueMode ? "text-rose" : "text-emerald";
-    const headerAmountTag = isDueMode ? "DUE" : "PAID";
+    const isAmountTbd = isDueMode && group.totalAgreed === 0 && group.totalDue === 0;
+    const headerPrimaryAmount = isAmountTbd
+      ? "Amount TBD"
+      : isDueMode
+        ? formatCurrency(group.totalDue)
+        : formatCurrency(group.totalPaid);
+    const headerAmountClass = isAmountTbd
+      ? "text-amber ticket-amount-tbd"
+      : isDueMode
+        ? "text-rose"
+        : "text-emerald";
+    const headerAmountTag = isAmountTbd ? "UNFINALIZED" : isDueMode ? "DUE" : "PAID";
 
     // Active chip inside multi-card group
     const activeChipSerial =
@@ -1343,6 +1431,13 @@
         const isActive = activeChipSerial === c.serialNo;
         const gateClass = gateDone ? "chip-gate-in" : "chip-gate-pending";
         const gateText = gateDone ? "Gate In" : "Gate Pending";
+        const normChipCat = normalizeCategory(c.category);
+        const catTagCls =
+          normChipCat === "Diamond"
+            ? "chip-cat-tag chip-cat-diamond"
+            : normChipCat === "VIP"
+              ? "chip-cat-tag chip-cat-vip"
+              : "chip-cat-tag chip-cat-general";
 
         return `
           <button
@@ -1355,7 +1450,7 @@
             title="Tap to manage #${escapeHtml(c.serialNo)}"
           >
             <span class="chip-serial-no tabular">#${escapeHtml(c.serialNo)}</span>
-            <span class="chip-cat-tag">${escapeHtml(c.category)}</span>
+            <span class="${catTagCls}">${escapeHtml(c.category)}</span>
             <span class="chip-gate-badge ${gateClass}">
               <i class="chip-gate-dot" aria-hidden="true"></i>${gateText}
             </span>
@@ -1366,12 +1461,18 @@
 
     // Compact 3-Item Inline Payment Strip
     const paidColor = group.totalPaid > 0 ? " text-emerald" : "";
-    const dueColor = group.totalDue > 0 ? " text-rose" : " text-emerald";
+    const dueColor = isAmountTbd
+      ? " text-amber"
+      : group.totalDue > 0
+        ? " text-rose"
+        : " text-emerald";
+    const agreedDisplay = isAmountTbd ? "TBD" : formatCurrency(group.totalAgreed);
+    const dueDisplay = isAmountTbd ? "TBD" : formatCurrency(group.totalDue);
     const financeStripHtml = `
       <div class="ticket-finance-strip tabular">
         <div class="finance-item">
           <span class="finance-label">Agreed:</span>
-          <span class="finance-val">${formatCurrency(group.totalAgreed)}</span>
+          <span class="finance-val${isAmountTbd ? " text-amber" : ""}">${agreedDisplay}</span>
         </div>
         <div class="finance-item">
           <span class="finance-label">Paid:</span>
@@ -1379,7 +1480,7 @@
         </div>
         <div class="finance-item">
           <span class="finance-label">Due:</span>
-          <span class="finance-val${dueColor}">${formatCurrency(group.totalDue)}</span>
+          <span class="finance-val${dueColor}">${dueDisplay}</span>
         </div>
       </div>
     `;
@@ -1411,6 +1512,7 @@
               class="settle-input tabular"
               min="0"
               step="1"
+              placeholder="Enter final amount (₹)"
               value="${escapeHtml(target.defaultAmount)}"
             />
           </div>
@@ -1433,20 +1535,21 @@
     let perSerialBarHtml = "";
     if (activeCard && !isSettlingThisGroup) {
       const gateDone = isGateEntered(activeCard.gateEntry);
+      const isCardTbd = isDueMode && activeCard.agreedAmount === 0 && activeCard.dueAmount === 0;
       const chipSettleBtn = isDueMode
-        ? `<button type="button" class="btn btn-emerald btn-sm action-open-serial-settle" data-serial="${escapeHtml(activeCard.serialNo)}" data-due="${escapeHtml(activeCard.dueAmount)}">
-             Settle #${escapeHtml(activeCard.serialNo)} (${formatCurrency(activeCard.dueAmount)})
+        ? `<button type="button" class="btn btn-emerald btn-sm action-open-serial-settle" data-serial="${escapeHtml(activeCard.serialNo)}" data-due="${escapeHtml(activeCard.dueAmount)}" data-tbd="${isCardTbd ? "1" : "0"}">
+             ${ICONS.settle}<span>Settle #${escapeHtml(activeCard.serialNo)} (${isCardTbd ? "TBD" : formatCurrency(activeCard.dueAmount)})</span>
            </button>`
         : "";
       const chipGateBtn = !gateDone
         ? `<button type="button" class="btn btn-outline-accent btn-sm action-gate-entry" data-serial="${escapeHtml(activeCard.serialNo)}">
-             <span class="btn-label">Gate Entry</span>
+             ${ICONS.gate}<span class="btn-label">Gate Entry</span>
              <span class="spinner spinner-dark hidden" aria-hidden="true"></span>
            </button>`
         : "";
-      const chipEditBtn = `<button type="button" class="btn btn-outline-slate btn-sm action-open-edit" data-serial="${escapeHtml(activeCard.serialNo)}">Edit</button>`;
+      const chipEditBtn = `<button type="button" class="btn btn-outline-slate btn-sm action-open-edit" data-serial="${escapeHtml(activeCard.serialNo)}">${ICONS.edit}<span>Edit</span></button>`;
       const chipReturnBtn = isDueMode
-        ? `<button type="button" class="btn btn-outline-rose btn-sm action-open-return" data-serial="${escapeHtml(activeCard.serialNo)}">Return</button>`
+        ? `<button type="button" class="btn btn-outline-rose btn-sm action-open-return" data-serial="${escapeHtml(activeCard.serialNo)}">${ICONS.returnCard}<span>Return</span></button>`
         : "";
 
       perSerialBarHtml = `
@@ -1469,34 +1572,37 @@
         const gateDone = isGateEntered(singleCard.gateEntry);
         if (isDueMode) {
           const settleBtn = `<button type="button" class="btn btn-emerald btn-sm action-open-group-settle" data-group-key="${escapeHtml(group.key)}" data-mode="due">
-              Settle / Paid
+              ${ICONS.settle}<span>Settle / Paid</span>
             </button>`;
           const gateBtn = !gateDone
             ? `<button type="button" class="btn btn-outline-accent btn-sm action-gate-entry" data-serial="${escapeHtml(singleCard.serialNo)}">
-                 <span class="btn-label">Gate Entry</span>
+                 ${ICONS.gate}<span class="btn-label">Gate Entry</span>
                  <span class="spinner spinner-dark hidden" aria-hidden="true"></span>
                </button>`
             : "";
-          const editBtn = `<button type="button" class="btn btn-outline-slate btn-sm action-open-edit" data-serial="${escapeHtml(singleCard.serialNo)}">Edit</button>`;
-          const returnBtn = `<button type="button" class="btn btn-outline-rose btn-sm action-open-return" data-serial="${escapeHtml(singleCard.serialNo)}">Return</button>`;
+          const editBtn = `<button type="button" class="btn btn-outline-slate btn-sm action-open-edit" data-serial="${escapeHtml(singleCard.serialNo)}">${ICONS.edit}<span>Edit</span></button>`;
+          const returnBtn = `<button type="button" class="btn btn-outline-rose btn-sm action-open-return" data-serial="${escapeHtml(singleCard.serialNo)}">${ICONS.returnCard}<span>Return</span></button>`;
 
           footerHtml = `<div class="ticket-footer">${settleBtn}${gateBtn}${editBtn}${returnBtn}</div>`;
         } else {
           const gateControl = !gateDone
             ? `<button type="button" class="btn btn-outline-accent btn-sm action-gate-entry" data-serial="${escapeHtml(singleCard.serialNo)}">
-                 <span class="btn-label">Gate Entry</span>
+                 ${ICONS.gate}<span class="btn-label">Gate Entry</span>
                  <span class="spinner spinner-dark hidden" aria-hidden="true"></span>
                </button>`
-            : `<span class="gate-verified-pill">&#10003; Gate Entered</span>`;
-          const editBtn = `<button type="button" class="btn btn-outline-slate btn-sm action-open-edit" data-serial="${escapeHtml(singleCard.serialNo)}">Edit</button>`;
+            : `<span class="gate-verified-pill">${ICONS.gate}<span>Gate Entered</span></span>`;
+          const editBtn = `<button type="button" class="btn btn-outline-slate btn-sm action-open-edit" data-serial="${escapeHtml(singleCard.serialNo)}">${ICONS.edit}<span>Edit</span></button>`;
 
           footerHtml = `<div class="ticket-footer">${gateControl}${editBtn}</div>`;
         }
       } else {
         // Multi-card ticket group
         if (isDueMode) {
+          const settleLabel = isAmountTbd
+            ? "Settle / Enter Amount"
+            : `Settle All Due (${formatCurrency(group.totalDue)})`;
           const groupSettleBtn = `<button type="button" class="btn btn-emerald btn-sm action-open-group-settle" data-group-key="${escapeHtml(group.key)}" data-mode="due">
-              Settle All Due (${formatCurrency(group.totalDue)})
+              ${ICONS.settle}<span>${settleLabel}</span>
             </button>`;
           const hintText = !activeCard
             ? `<span class="chip-tap-hint">Tap #serial for Gate Entry, Edit, or Return</span>`
@@ -1562,6 +1668,8 @@
         mode: "allot",
         category: state.allotCategory,
         selectedSet: state.allotSelected,
+        stockBox: el.allotStockPickerBox,
+        manualBox: el.allotManualSerialBox,
         availPill: el.allotPickerAvailPill,
         rangeFrom: el.allotRangeFrom,
         rangeTo: el.allotRangeTo,
@@ -1572,6 +1680,8 @@
       mode: "sell",
       category: state.sellCategory,
       selectedSet: state.sellSelected,
+      stockBox: el.sellStockPickerBox,
+      manualBox: el.sellManualSerialBox,
       availPill: el.sellPickerAvailPill,
       rangeFrom: el.sellRangeFrom,
       rangeTo: el.sellRangeTo,
@@ -1579,8 +1689,26 @@
     };
   }
 
+  function removeManualSerial(inputEl, serialToRemove) {
+    const targetKey = String(serialToRemove || "").trim().toLowerCase();
+    const remaining = parseManualSerials(inputEl.value).filter(
+      (s) => s.toLowerCase() !== targetKey
+    );
+    inputEl.value = remaining.join(", ");
+  }
+
   function renderStockGrid(mode) {
     const cfg = getStockPickerCfg(mode);
+    const isDiamond = cfg.category === "Diamond";
+    cfg.stockBox.classList.toggle("hidden", isDiamond);
+    cfg.manualBox.classList.toggle("hidden", !isDiamond);
+
+    if (isDiamond) {
+      if (mode === "allot") updateAllotSummary();
+      else updateSellPickerSummary();
+      return;
+    }
+
     const catLower = cfg.category.toLowerCase();
     const catCards = state.cards.filter((c) => c.category.toLowerCase() === catLower);
     const availableCards = catCards.filter(isCardAvailable);
@@ -1650,6 +1778,7 @@
               ${locked ? "disabled" : ""}
             >
               ${selected ? CHECKMARK_SVG : ""}
+              ${allotted ? `<span class="tile-allot-dot" aria-hidden="true">${ICONS.userMini}</span>` : ""}
               <span>#${escapeHtml(c.serialNo)}</span>
             </button>
           `;
@@ -1727,11 +1856,39 @@
   }
 
   function updateSellPickerSummary() {
-    const selectedList = Array.from(state.sellSelected).sort(compareSerials);
+    const isDiamond = state.sellCategory === "Diamond";
+    const selectedList = isDiamond
+      ? parseManualSerials(el.sellManualSerials.value)
+      : Array.from(state.sellSelected).sort(compareSerials);
     const count = selectedList.length;
+
+    if (isDiamond) {
+      el.sellManualCountPill.textContent = `${count} entered`;
+      el.sellCardCountPill.textContent = `${count} entered`;
+      el.sellSummaryAuto.textContent = count > 0 ? `${count} × Diamond (Custom ₹)` : "";
+      el.sellAgreedHint.textContent = "Optional — leave blank if customer hasn't finalized amount yet";
+      el.sellAgreed.placeholder = "Optional — leave blank if not finalized";
+
+      if (!state.isSellAgreedManual) {
+        el.sellAgreed.value = "";
+        el.resetAgreedBtn.classList.add("hidden");
+      } else {
+        el.resetAgreedBtn.classList.remove("hidden");
+      }
+
+      renderChipList(
+        el.sellSelectedChips,
+        selectedList,
+        "Enter Diamond serial numbers above (e.g. D-01, D-02)."
+      );
+      updateSellStatusHint();
+      return;
+    }
+
     const unitPrice = CATEGORY_PRICES[state.sellCategory] || 500;
     const autoTotal = count * unitPrice;
 
+    el.sellAgreed.placeholder = "0";
     el.sellCardCountPill.textContent = `${count} selected`;
     el.sellSummaryAuto.textContent =
       count > 0 ? `Auto: ${count} × ${formatCurrency(unitPrice)} = ${formatCurrency(autoTotal)}` : "";
@@ -1749,13 +1906,17 @@
   }
 
   function updateSellStatusHint() {
-    const agreed = Math.max(0, Number(el.sellAgreed.value) || 0);
+    const rawVal = el.sellAgreed.value.trim();
+    const agreed = Math.max(0, Number(rawVal) || 0);
     const isPaid = state.sellPaymentStatus === "paid";
     el.sellExpectedDateGroup.classList.toggle("hidden", isPaid);
 
     if (isPaid) {
       el.sellStatusHint.textContent = `Recorded as Paid (${formatCurrency(agreed)} received)`;
       el.sellStatusHint.className = "field-hint text-emerald";
+    } else if (rawVal === "" || (state.sellCategory === "Diamond" && agreed === 0)) {
+      el.sellStatusHint.textContent = "Recorded as Due (Amount TBD)";
+      el.sellStatusHint.className = "field-hint text-amber";
     } else {
       el.sellStatusHint.textContent = `Recorded as Due (${formatCurrency(agreed)} pending)`;
       el.sellStatusHint.className = "field-hint text-rose";
@@ -1763,8 +1924,24 @@
   }
 
   function updateAllotSummary() {
-    const selectedList = Array.from(state.allotSelected).sort(compareSerials);
+    const isDiamond = state.allotCategory === "Diamond";
+    const selectedList = isDiamond
+      ? parseManualSerials(el.allotManualSerials.value)
+      : Array.from(state.allotSelected).sort(compareSerials);
     const count = selectedList.length;
+
+    if (isDiamond) {
+      el.allotManualCountPill.textContent = `${count} entered`;
+      el.allotCountPill.textContent = `${count} entered`;
+      el.allotSummaryNote.textContent = count > 0 ? `${count} × Diamond (Custom ₹)` : "";
+      renderChipList(
+        el.allotSelectedChips,
+        selectedList,
+        "Enter Diamond serial numbers above (e.g. D-01, D-02)."
+      );
+      return;
+    }
+
     const unitPrice = CATEGORY_PRICES[state.allotCategory] || 500;
 
     el.allotCountPill.textContent = `${count} selected`;
@@ -1827,11 +2004,15 @@
     }
 
     el.membersListContainer.innerHTML = filtered
-      .map(
-        (m) => `
+      .map((m) => {
+        const initial = String(m.memberName || "M").trim().charAt(0).toUpperCase() || "M";
+        return `
           <button type="button" class="member-card" data-member-key="${escapeHtml(m.key)}">
             <div class="member-card-head">
-              <span class="member-card-name">${escapeHtml(m.memberName)}</span>
+              <div class="member-identity-wrap">
+                <span class="member-avatar" aria-hidden="true">${escapeHtml(initial)}</span>
+                <span class="member-card-name">${escapeHtml(m.memberName)}</span>
+              </div>
               <span class="pill pill-allotted tabular">${m.inHandCards.length} In Hand</span>
             </div>
             <div class="member-metrics tabular">
@@ -1853,8 +2034,8 @@
               </div>
             </div>
           </button>
-        `
-      )
+        `;
+      })
       .join("");
   }
 
@@ -1883,16 +2064,19 @@
       el.memberHandGrid.innerHTML = member.inHandCards
         .map((c) => {
           const selected = state.memberHandSelected.has(c.serialNo);
+          const isDia = normalizeCategory(c.category) === "Diamond";
+          const cls = `serial-tile tabular${isDia ? " serial-tile-diamond" : ""}${selected ? " selected" : ""}`;
+          const catLabel = isDia ? "💎 Diamond" : c.category;
           return `
             <button
               type="button"
-              class="serial-tile tabular${selected ? " selected" : ""}"
+              class="${cls}"
               data-serial="${escapeHtml(c.serialNo)}"
               aria-pressed="${String(selected)}"
             >
               ${selected ? CHECKMARK_SVG : ""}
               <span>#${escapeHtml(c.serialNo)}</span>
-              <span class="tile-cat-mini">${escapeHtml(c.category)}</span>
+              <span class="tile-cat-mini">${escapeHtml(catLabel)}</span>
             </button>
           `;
         })
@@ -1930,7 +2114,9 @@
   function buildMemberSoldCardHtml(card) {
     const isDue = isCardDue(card);
     const gateDone = isGateEntered(card.gateEntry);
-    const catPillClass = card.category.toLowerCase() === "vip" ? "pill-vip" : "pill-general";
+    const normCat = normalizeCategory(card.category);
+    const catPillClass =
+      normCat === "Diamond" ? "pill-diamond" : normCat === "VIP" ? "pill-vip" : "pill-general";
     const statusPill = isDue
       ? `<span class="pill chip-mini-due">Due</span>`
       : `<span class="pill chip-mini-paid">Paid</span>`;
@@ -1943,7 +2129,7 @@
     const payDateBadge =
       isDue && card.expectedPayDate ? buildPayDateBadgeHtml(card.expectedPayDate) : "";
     const remarksStripHtml = card.remarks
-      ? `<div class="ticket-remarks-strip">&#128221; ${escapeHtml(card.remarks)}</div>`
+      ? `<div class="ticket-remarks-strip">${ICONS.note}<span>${escapeHtml(card.remarks)}</span></div>`
       : "";
 
     const isSettling =
@@ -1952,6 +2138,7 @@
       state.settlingTarget.type === "serial" &&
       state.settlingTarget.key === card.serialNo;
 
+    const isTbd = isDue && card.agreedAmount === 0 && card.dueAmount === 0;
     let settleDrawerHtml = "";
     if (isSettling) {
       settleDrawerHtml = `
@@ -1964,7 +2151,8 @@
               class="settle-input tabular"
               min="0"
               step="1"
-              value="${escapeHtml(card.dueAmount)}"
+              placeholder="Enter final amount (₹)"
+              value="${isTbd ? "" : escapeHtml(card.dueAmount)}"
             />
           </div>
           <div class="settle-drawer-actions">
@@ -1980,23 +2168,23 @@
 
     const settleBtn =
       isDue && !isSettling
-        ? `<button type="button" class="btn btn-emerald btn-sm action-open-serial-settle" data-serial="${escapeHtml(card.serialNo)}" data-due="${escapeHtml(card.dueAmount)}">
-             Settle / Paid
+        ? `<button type="button" class="btn btn-emerald btn-sm action-open-serial-settle" data-serial="${escapeHtml(card.serialNo)}" data-due="${escapeHtml(card.dueAmount)}" data-tbd="${isTbd ? "1" : "0"}">
+             ${ICONS.settle}<span>Settle / Paid</span>
            </button>`
         : "";
     const gateBtn =
       !gateDone && !isSettling
         ? `<button type="button" class="btn btn-outline-accent btn-sm action-gate-entry" data-serial="${escapeHtml(card.serialNo)}">
-             <span class="btn-label">Gate Entry</span>
+             ${ICONS.gate}<span class="btn-label">Gate Entry</span>
              <span class="spinner spinner-dark hidden" aria-hidden="true"></span>
            </button>`
         : "";
     const editBtn = !isSettling
-      ? `<button type="button" class="btn btn-outline-slate btn-sm action-open-edit" data-serial="${escapeHtml(card.serialNo)}">Edit</button>`
+      ? `<button type="button" class="btn btn-outline-slate btn-sm action-open-edit" data-serial="${escapeHtml(card.serialNo)}">${ICONS.edit}<span>Edit</span></button>`
       : "";
     const returnBtn =
       isDue && !isSettling
-        ? `<button type="button" class="btn btn-outline-rose btn-sm action-open-return" data-serial="${escapeHtml(card.serialNo)}">Return</button>`
+        ? `<button type="button" class="btn btn-outline-rose btn-sm action-open-return" data-serial="${escapeHtml(card.serialNo)}">${ICONS.returnCard}<span>Return</span></button>`
         : "";
 
     return `
@@ -2017,8 +2205,8 @@
             </div>
           </div>
           <div class="card-amount-col tabular">
-            <span class="amount-main ${isDue ? "text-rose" : "text-emerald"}">${formatCurrency(isDue ? card.dueAmount : card.paidAmount)}</span>
-            <span class="amount-sub">${isDue ? `Due of ${formatCurrency(card.agreedAmount)}` : "Paid"}</span>
+            <span class="amount-main ${isTbd ? "text-amber ticket-amount-tbd" : isDue ? "text-rose" : "text-emerald"}">${isTbd ? "Amount TBD" : formatCurrency(isDue ? card.dueAmount : card.paidAmount)}</span>
+            <span class="amount-sub">${isTbd ? "Unfinalized" : isDue ? `Due of ${formatCurrency(card.agreedAmount)}` : "Paid"}</span>
           </div>
         </div>
         ${remarksStripHtml}
@@ -2036,8 +2224,23 @@
 
     renderChipList(el.memberSellChips, selectedList, "");
 
+    const hasDiamond = selectedCards.some((c) => normalizeCategory(c.category) === "Diamond");
+
+    if (hasDiamond) {
+      el.memberSellAgreed.placeholder = "Optional — leave blank if not finalized";
+      if (!state.isMemberSellAgreedManual) {
+        el.memberSellAgreed.value = "";
+        el.memberSellResetAgreed.classList.add("hidden");
+      } else {
+        el.memberSellResetAgreed.classList.remove("hidden");
+      }
+      updateMemberSellDuePreview();
+      return;
+    }
+
+    el.memberSellAgreed.placeholder = "0";
     const autoTotal = selectedCards.reduce((sum, c) => {
-      return sum + (c.category.toLowerCase() === "vip" ? 1000 : 500);
+      return sum + (normalizeCategory(c.category) === "VIP" ? 1000 : 500);
     }, 0);
 
     if (!state.isMemberSellAgreedManual) {
@@ -2065,12 +2268,32 @@
     event.preventDefault();
     if (!state.session) return;
 
-    const serialNos = Array.from(state.allotSelected).sort(compareSerials);
+    const isDiamond = state.allotCategory === "Diamond";
+    const serialNos = isDiamond
+      ? parseManualSerials(el.allotManualSerials.value)
+      : Array.from(state.allotSelected).sort(compareSerials);
     const memberName = el.allotMemberName.value.trim();
 
     if (serialNos.length === 0) {
-      showToast("Select at least one available serial tile to allot.", "error");
+      showToast(
+        isDiamond
+          ? "Enter at least one Diamond serial number to allot."
+          : "Select at least one available serial tile to allot.",
+        "error"
+      );
+      if (isDiamond) el.allotManualSerials.focus();
       return;
+    }
+    if (isDiamond) {
+      const conflicts = findConflictingSerials(serialNos);
+      if (conflicts.length > 0) {
+        showToast(
+          `Serial #${conflicts[0].serialNo} is already active (${conflicts[0].status}).`,
+          "error"
+        );
+        el.allotManualSerials.focus();
+        return;
+      }
     }
     if (!memberName) {
       showToast("Please enter Club Member Name.", "error");
@@ -2116,11 +2339,21 @@
       return;
     }
 
+    const selectedCards = serialNos
+      .map((s) => member.inHandCards.find((c) => c.serialNo === s))
+      .filter(Boolean);
+    const hasDiamond = selectedCards.some((c) => normalizeCategory(c.category) === "Diamond");
+
     const donorName = el.memberSellDonor.value.trim();
     const phone = el.memberSellPhone.value.trim();
-    const agreedAmount = Number(el.memberSellAgreed.value);
+    const rawAgreed = el.memberSellAgreed.value.trim();
+    const isBlankAgreed = rawAgreed === "";
+    const parsedAgreed = isBlankAgreed ? 0 : Number(rawAgreed);
     const isPaid = state.memberSellPayStatus === "paid";
-    const paidAmount = isPaid ? agreedAmount : Math.max(0, Number(el.memberSellPaidNow.value) || 0);
+    const paidAmount = isPaid
+      ? parsedAgreed
+      : Math.max(0, Number(el.memberSellPaidNow.value) || 0);
+    const agreedAmountPayload = isBlankAgreed && hasDiamond ? "" : parsedAgreed;
     const expectedPayDate = !isPaid ? el.memberSellExpectedDate.value.trim() : "";
     const remarks = el.memberSellRemarks.value.trim();
     const allowGateEntry = el.memberSellGate.checked;
@@ -2130,15 +2363,12 @@
       el.memberSellDonor.focus();
       return;
     }
-    if (Number.isNaN(agreedAmount) || agreedAmount < 0) {
+    if (!isBlankAgreed && (Number.isNaN(parsedAgreed) || parsedAgreed < 0)) {
       showToast("Please enter a valid Agreed Amount.", "error");
       el.memberSellAgreed.focus();
       return;
     }
 
-    const selectedCards = serialNos
-      .map((s) => member.inHandCards.find((c) => c.serialNo === s))
-      .filter(Boolean);
     const cats = new Set(selectedCards.map((c) => c.category));
     const category =
       cats.size === 1
@@ -2156,7 +2386,7 @@
         category,
         donorName,
         phone,
-        agreedAmount,
+        agreedAmount: agreedAmountPayload,
         paidAmount,
         isPaid,
         allowGateEntry,
@@ -2276,17 +2506,18 @@
       if (groupDueCards.length === 0) return;
 
       const totalDue = groupDueCards.reduce((sum, c) => sum + c.dueAmount, 0);
+      const isAllTbd = groupDueCards.every((c) => c.agreedAmount === 0 && c.dueAmount === 0);
       state.settlingTarget = {
         type: "group",
         key: groupKey,
         serialNos: groupDueCards.map((c) => c.serialNo),
-        defaultAmount: totalDue,
+        defaultAmount: isAllTbd ? "" : totalDue,
       };
       renderDashboard();
       const input = document.getElementById("active-settle-input");
       if (input) {
         input.focus();
-        input.select();
+        if (!isAllTbd) input.select();
       }
       return;
     }
@@ -2294,19 +2525,20 @@
     const openSerialSettleBtn = event.target.closest(".action-open-serial-settle");
     if (openSerialSettleBtn) {
       const serialNo = openSerialSettleBtn.dataset.serial;
+      const isTbd = openSerialSettleBtn.dataset.tbd === "1";
       const due = Number(openSerialSettleBtn.dataset.due) || 0;
       state.settlingTarget = {
         type: "serial",
         key: serialNo,
         serialNos: [serialNo],
-        defaultAmount: due,
+        defaultAmount: isTbd ? "" : due,
       };
       renderDashboard();
       renderMembersModule();
       const input = document.getElementById("active-settle-input");
       if (input) {
         input.focus();
-        input.select();
+        if (!isTbd) input.select();
       }
       return;
     }
@@ -2326,10 +2558,11 @@
 
       const drawer = confirmSettleBtn.closest(".settle-drawer");
       const input = drawer ? drawer.querySelector(".settle-input") : null;
-      const receivedAmount = Number(input ? input.value : 0);
+      const rawVal = input ? input.value.trim() : "";
+      const receivedAmount = Number(rawVal);
 
-      if (Number.isNaN(receivedAmount) || receivedAmount < 0) {
-        showToast("Enter a valid received amount.", "error");
+      if (rawVal === "" || Number.isNaN(receivedAmount) || receivedAmount < 0) {
+        showToast("Please enter the received amount.", "error");
         if (input) input.focus();
         return;
       }
@@ -2471,13 +2704,18 @@
   // Edit Sold Card Modal
   // ================================
   function updateEditBalancePreview() {
-    const agreed = Math.max(0, Number(el.editAgreed.value) || 0);
+    const rawAgreed = el.editAgreed.value.trim();
+    const agreed = Math.max(0, Number(rawAgreed) || 0);
     const paid = Math.max(0, Number(el.editPaid.value) || 0);
     const due = Math.max(0, agreed - paid);
+    const isUnfinalized = (rawAgreed === "" || agreed === 0) && paid === 0;
 
-    el.editExpectedDateGroup.classList.toggle("hidden", due === 0);
+    el.editExpectedDateGroup.classList.toggle("hidden", due === 0 && !isUnfinalized);
 
-    if (due === 0) {
+    if (isUnfinalized) {
+      el.editBalancePreview.textContent = "Status after save: Due / Amount TBD (Unfinalized)";
+      el.editBalancePreview.className = "edit-preview preview-due tabular";
+    } else if (due === 0) {
       el.editBalancePreview.textContent = `Status after save: Paid (${formatCurrency(paid)} paid, ₹0 due)`;
       el.editBalancePreview.className = "edit-preview preview-paid tabular";
     } else {
@@ -2490,11 +2728,13 @@
     const card = state.cards.find((c) => c.serialNo === serialNo);
     if (!card) return;
 
+    const normCat = normalizeCategory(card.category);
     el.editSerial.value = card.serialNo;
-    el.editCategory.value = card.category.toLowerCase() === "vip" ? "VIP" : "General";
+    el.editCategory.value = normCat;
     el.editDonorName.value = card.donorName;
     el.editPhone.value = card.phone;
-    el.editAgreed.value = String(card.agreedAmount);
+    el.editAgreed.value =
+      normCat === "Diamond" && card.agreedAmount === 0 ? "" : String(card.agreedAmount);
     el.editPaid.value = String(card.paidAmount);
     el.editExpectedDate.value = card.expectedPayDate || "";
     el.editRemarks.value = card.remarks || "";
@@ -2516,9 +2756,15 @@
     const category = el.editCategory.value;
     const donorName = el.editDonorName.value.trim();
     const phone = el.editPhone.value.trim();
-    const agreedAmount = Number(el.editAgreed.value);
-    const paidAmount = Number(el.editPaid.value);
-    const expectedPayDate = paidAmount < agreedAmount ? el.editExpectedDate.value.trim() : "";
+    const rawAgreed = el.editAgreed.value.trim();
+    const isBlankAgreed = rawAgreed === "";
+    const parsedAgreed = isBlankAgreed ? 0 : Number(rawAgreed);
+    const rawPaid = el.editPaid.value.trim();
+    const paidAmount = rawPaid === "" ? 0 : Number(rawPaid);
+    const agreedAmountPayload = isBlankAgreed && category === "Diamond" ? "" : parsedAgreed;
+    const isUnfinalized = parsedAgreed === 0 && paidAmount === 0;
+    const expectedPayDate =
+      paidAmount < parsedAgreed || isUnfinalized ? el.editExpectedDate.value.trim() : "";
     const remarks = el.editRemarks.value.trim();
 
     if (!donorName) {
@@ -2526,7 +2772,7 @@
       el.editDonorName.focus();
       return;
     }
-    if (Number.isNaN(agreedAmount) || agreedAmount < 0) {
+    if (!isBlankAgreed && (Number.isNaN(parsedAgreed) || parsedAgreed < 0)) {
       showToast("Please enter a valid Agreed Amount.", "error");
       el.editAgreed.focus();
       return;
@@ -2547,7 +2793,7 @@
         category,
         donorName,
         phone,
-        agreedAmount,
+        agreedAmount: agreedAmountPayload,
         paidAmount,
         expectedPayDate,
         remarks,
@@ -2652,26 +2898,49 @@
     event.preventDefault();
     if (!state.session) return;
 
-    const serialNos = Array.from(state.sellSelected).sort(compareSerials);
+    const isDiamond = state.sellCategory === "Diamond";
+    const serialNos = isDiamond
+      ? parseManualSerials(el.sellManualSerials.value)
+      : Array.from(state.sellSelected).sort(compareSerials);
     const donorName = el.sellDonorName.value.trim();
     const phone = el.sellPhone.value.trim();
-    const agreedAmount = Number(el.sellAgreed.value);
+    const rawAgreed = el.sellAgreed.value.trim();
+    const isBlankAgreed = rawAgreed === "";
+    const parsedAgreed = isBlankAgreed ? 0 : Number(rawAgreed);
     const isPaid = state.sellPaymentStatus === "paid";
-    const paidAmount = isPaid ? agreedAmount : 0;
+    const paidAmount = isPaid ? parsedAgreed : 0;
+    const agreedAmountPayload = isBlankAgreed && isDiamond ? "" : parsedAgreed;
     const expectedPayDate = !isPaid ? el.sellExpectedDate.value.trim() : "";
     const remarks = el.sellRemarks.value.trim();
     const gateEntry = el.sellGateEntry.checked;
 
     if (serialNos.length === 0) {
-      showToast("Tap at least one serial tile above.", "error");
+      showToast(
+        isDiamond
+          ? "Enter at least one Diamond serial number."
+          : "Tap at least one serial tile above.",
+        "error"
+      );
+      if (isDiamond) el.sellManualSerials.focus();
       return;
+    }
+    if (isDiamond) {
+      const conflicts = findConflictingSerials(serialNos);
+      if (conflicts.length > 0) {
+        showToast(
+          `Serial #${conflicts[0].serialNo} is already active (${conflicts[0].status}).`,
+          "error"
+        );
+        el.sellManualSerials.focus();
+        return;
+      }
     }
     if (!donorName) {
       showToast("Please enter Donor Name.", "error");
       el.sellDonorName.focus();
       return;
     }
-    if (Number.isNaN(agreedAmount) || agreedAmount < 0) {
+    if (!isBlankAgreed && (Number.isNaN(parsedAgreed) || parsedAgreed < 0)) {
       showToast("Please enter a valid Final / Agreed Amount.", "error");
       el.sellAgreed.focus();
       return;
@@ -2685,7 +2954,7 @@
         serialNos,
         donorName,
         phone,
-        agreedAmount,
+        agreedAmount: agreedAmountPayload,
         paidAmount,
         gateEntry,
         expectedPayDate,
@@ -2862,15 +3131,22 @@
 
     // Sell Serial Picker Interactions
     el.sellSerialGrid.addEventListener("click", (e) => handleStockGridClick("sell", e));
+    el.sellManualSerials.addEventListener("input", updateSellPickerSummary);
     el.sellSelectedChips.addEventListener("click", (e) => {
       const btn = e.target.closest(".chip-remove");
       if (!btn) return;
-      state.sellSelected.delete(btn.dataset.serial);
-      renderStockGrid("sell");
+      if (state.sellCategory === "Diamond") {
+        removeManualSerial(el.sellManualSerials, btn.dataset.serial);
+        updateSellPickerSummary();
+      } else {
+        state.sellSelected.delete(btn.dataset.serial);
+        renderStockGrid("sell");
+      }
     });
     el.sellRangeBtn.addEventListener("click", () => handleStockRangeSelect("sell"));
     el.sellClearBtn.addEventListener("click", () => {
       state.sellSelected.clear();
+      el.sellManualSerials.value = "";
       state.isSellAgreedManual = false;
       renderStockGrid("sell");
     });
@@ -2895,15 +3171,22 @@
       renderMembersModule();
     });
     el.allotSerialGrid.addEventListener("click", (e) => handleStockGridClick("allot", e));
+    el.allotManualSerials.addEventListener("input", updateAllotSummary);
     el.allotSelectedChips.addEventListener("click", (e) => {
       const btn = e.target.closest(".chip-remove");
       if (!btn) return;
-      state.allotSelected.delete(btn.dataset.serial);
-      renderStockGrid("allot");
+      if (state.allotCategory === "Diamond") {
+        removeManualSerial(el.allotManualSerials, btn.dataset.serial);
+        updateAllotSummary();
+      } else {
+        state.allotSelected.delete(btn.dataset.serial);
+        renderStockGrid("allot");
+      }
     });
     el.allotRangeBtn.addEventListener("click", () => handleStockRangeSelect("allot"));
     el.allotClearBtn.addEventListener("click", () => {
       state.allotSelected.clear();
+      el.allotManualSerials.value = "";
       renderStockGrid("allot");
     });
     el.allotPanel.addEventListener("submit", handleAllotSubmit);
