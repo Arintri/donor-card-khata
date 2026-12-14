@@ -1638,6 +1638,25 @@ select:focus {
   padding: 16px 18px 18px;
 }
 
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox-inline input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--navy);
+  cursor: pointer;
+}
+
 .stock-preview,
 .edit-preview {
   margin: 0 0 14px;
@@ -1817,6 +1836,19 @@ select:focus {
   border-color: #1e3a8a;
   color: #ffffff;
   box-shadow: 0 4px 12px rgba(29, 78, 216, 0.28);
+}
+
+.serial-grid-diamond .serial-tile:hover:not(:disabled) {
+  border-color: var(--diamond);
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.16), 0 3px 8px rgba(109, 40, 217, 0.14);
+}
+
+.serial-grid-diamond .serial-tile.selected,
+.serial-tile.serial-tile-diamond.selected {
+  background: linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%);
+  border-color: #6d28d9;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
 }
 
 .serial-tile.locked,

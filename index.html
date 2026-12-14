@@ -182,8 +182,8 @@
               </svg>
             </span>
           </div>
-          <strong id="kpi-dia-sold" class="kpi-value text-diamond tabular">0 Sold</strong>
-          <span id="kpi-dia-sub" class="kpi-sub tabular">0 With Members</span>
+          <strong id="kpi-dia-avail" class="kpi-value text-diamond tabular">0 Available</strong>
+          <span id="kpi-dia-sub" class="kpi-sub tabular">0 Sold / 0 Total</span>
         </article>
         <article class="kpi-card kpi-card-emerald">
           <div class="kpi-head">
@@ -377,9 +377,26 @@
             </div>
 
             <div class="range-bar">
-              <select id="allot-range-from" class="range-select tabular" aria-label="Allot From Serial"></select>
+              <input
+                type="text"
+                id="allot-range-from"
+                class="range-select tabular"
+                list="allot-range-list"
+                placeholder="From (e.g. 1 or D-1)"
+                autocomplete="off"
+                aria-label="Allot From Serial"
+              />
               <span class="range-to-sep">to</span>
-              <select id="allot-range-to" class="range-select tabular" aria-label="Allot To Serial"></select>
+              <input
+                type="text"
+                id="allot-range-to"
+                class="range-select tabular"
+                list="allot-range-list"
+                placeholder="To (e.g. 10 or D-10)"
+                autocomplete="off"
+                aria-label="Allot To Serial"
+              />
+              <datalist id="allot-range-list"></datalist>
               <button type="button" id="allot-range-btn" class="btn btn-outline-accent btn-sm">Select Range</button>
               <button type="button" id="allot-clear-btn" class="btn btn-secondary btn-sm">Clear</button>
             </div>
@@ -393,22 +410,6 @@
               </div>
               <div id="allot-selected-chips" class="selected-chips"></div>
             </div>
-          </div>
-
-          <!-- Manual Serial Input for Diamond Allotment -->
-          <div id="allot-manual-serial-box" class="form-group hidden">
-            <div class="label-row">
-              <label for="allot-manual-serials">Manual Serial Number(s) <span class="pill pill-diamond">Diamond</span></label>
-              <span id="allot-manual-count-pill" class="helper-pill tabular">0 serials</span>
-            </div>
-            <input
-              type="text"
-              id="allot-manual-serials"
-              class="mono"
-              placeholder="e.g. D-01, D-02, D-03"
-              autocomplete="off"
-            />
-            <span class="field-hint">Enter one or comma-separated serial numbers (no pre-generated stock required).</span>
           </div>
 
           <div class="form-group">
@@ -701,9 +702,26 @@
             </div>
 
             <div class="range-bar">
-              <select id="sell-range-from" class="range-select tabular" aria-label="From Serial"></select>
+              <input
+                type="text"
+                id="sell-range-from"
+                class="range-select tabular"
+                list="sell-range-list"
+                placeholder="From (e.g. 1 or D-1)"
+                autocomplete="off"
+                aria-label="From Serial"
+              />
               <span class="range-to-sep">to</span>
-              <select id="sell-range-to" class="range-select tabular" aria-label="To Serial"></select>
+              <input
+                type="text"
+                id="sell-range-to"
+                class="range-select tabular"
+                list="sell-range-list"
+                placeholder="To (e.g. 10 or D-10)"
+                autocomplete="off"
+                aria-label="To Serial"
+              />
+              <datalist id="sell-range-list"></datalist>
               <button type="button" id="sell-range-btn" class="btn btn-outline-accent btn-sm">Select Range</button>
               <button type="button" id="sell-clear-btn" class="btn btn-secondary btn-sm">Clear</button>
             </div>
@@ -717,22 +735,6 @@
               </div>
               <div id="sell-selected-chips" class="selected-chips"></div>
             </div>
-          </div>
-
-          <!-- Manual Serial Input for Diamond -->
-          <div id="sell-manual-serial-box" class="form-group hidden">
-            <div class="label-row">
-              <label for="sell-manual-serials">Manual Serial Number(s) <span class="pill pill-diamond">Diamond</span></label>
-              <span id="sell-manual-count-pill" class="helper-pill tabular">0 serials</span>
-            </div>
-            <input
-              type="text"
-              id="sell-manual-serials"
-              class="mono"
-              placeholder="e.g. D-01 or D-01, D-02"
-              autocomplete="off"
-            />
-            <span class="field-hint">Enter one or comma-separated serial numbers</span>
           </div>
 
           <div class="form-row-2">
@@ -1043,12 +1045,26 @@
       </div>
 
       <form id="stock-form" class="modal-body" novalidate>
-        <div class="form-group">
-          <label for="stock-category">Category</label>
-          <select id="stock-category" required>
-            <option value="General">General (₹500)</option>
-            <option value="VIP">VIP (₹1,000)</option>
-          </select>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="stock-category">Category</label>
+            <select id="stock-category" required>
+              <option value="General">General (₹500)</option>
+              <option value="VIP">VIP (₹1,000)</option>
+              <option value="Diamond">Diamond (Custom ₹)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="stock-prefix">Prefix (Text) <span class="optional-tag">(Optional)</span></label>
+            <input
+              type="text"
+              id="stock-prefix"
+              class="mono"
+              placeholder="e.g. D-, VIP- (optional)"
+              maxlength="16"
+              autocomplete="off"
+            />
+          </div>
         </div>
 
         <div class="form-row-2">
@@ -1061,6 +1077,11 @@
             <input type="number" id="stock-end" class="tabular" min="1" step="1" placeholder="e.g. 150" required />
           </div>
         </div>
+
+        <label class="checkbox-inline" for="stock-pad-zeros">
+          <input type="checkbox" id="stock-pad-zeros" />
+          <span>Zero-pad numbers (e.g. 001)</span>
+        </label>
 
         <p id="stock-preview" class="stock-preview tabular hidden"></p>
 

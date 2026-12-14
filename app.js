@@ -18,40 +18,6 @@
     return "General";
   }
 
-  function parseManualSerials(rawValue) {
-    const seen = new Set();
-    const list = [];
-    String(rawValue || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .forEach((s) => {
-        const key = s.toLowerCase();
-        if (!seen.has(key)) {
-          seen.add(key);
-          list.push(s);
-        }
-      });
-    return list;
-  }
-
-  function findConflictingSerials(serialNos) {
-    const wanted = new Map();
-    serialNos.forEach((s) => wanted.set(String(s).trim().toLowerCase(), s));
-    const conflicts = [];
-    state.cards.forEach((c) => {
-      const key = String(c.serialNo || "").trim().toLowerCase();
-      if (!wanted.has(key)) return;
-      if (isCardSold(c) || isCardAllotted(c)) {
-        conflicts.push({
-          serialNo: c.serialNo,
-          status: isCardSold(c) ? `Sold to ${c.donorName || "Donor"}` : `With ${c.allottedTo || "Member"}`,
-        });
-      }
-    });
-    return conflicts;
-  }
-
   const CHECKMARK_SVG = `
     <span class="tile-check" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
@@ -102,6 +68,7 @@
     memberSellPayStatus: "paid",
     isMemberSellAgreedManual: false,
 
+    isStockPrefixAuto: false,
     isLoadingCards: false,
   };
 
@@ -126,7 +93,7 @@
     kpiGenSub: document.getElementById("kpi-gen-sub"),
     kpiVipAvail: document.getElementById("kpi-vip-avail"),
     kpiVipSub: document.getElementById("kpi-vip-sub"),
-    kpiDiaSold: document.getElementById("kpi-dia-sold"),
+    kpiDiaAvail: document.getElementById("kpi-dia-avail"),
     kpiDiaSub: document.getElementById("kpi-dia-sub"),
     kpiPaid: document.getElementById("kpi-paid"),
     kpiPaidSub: document.getElementById("kpi-paid-sub"),
@@ -150,13 +117,10 @@
     // With Members DOM
     toggleAllotBtn: document.getElementById("toggle-allot-btn"),
     allotPanel: document.getElementById("allot-panel"),
-    allotStockPickerBox: document.getElementById("allot-stock-picker-box"),
-    allotManualSerialBox: document.getElementById("allot-manual-serial-box"),
-    allotManualSerials: document.getElementById("allot-manual-serials"),
-    allotManualCountPill: document.getElementById("allot-manual-count-pill"),
     allotPickerAvailPill: document.getElementById("allot-picker-avail-pill"),
     allotRangeFrom: document.getElementById("allot-range-from"),
     allotRangeTo: document.getElementById("allot-range-to"),
+    allotRangeList: document.getElementById("allot-range-list"),
     allotRangeBtn: document.getElementById("allot-range-btn"),
     allotClearBtn: document.getElementById("allot-clear-btn"),
     allotSerialGrid: document.getElementById("allot-serial-grid"),
@@ -224,13 +188,10 @@
 
     // Sell Form & Picker
     sellForm: document.getElementById("sell-card-form"),
-    sellStockPickerBox: document.getElementById("sell-stock-picker-box"),
-    sellManualSerialBox: document.getElementById("sell-manual-serial-box"),
-    sellManualSerials: document.getElementById("sell-manual-serials"),
-    sellManualCountPill: document.getElementById("sell-manual-count-pill"),
     sellPickerAvailPill: document.getElementById("sell-picker-avail-pill"),
     sellRangeFrom: document.getElementById("sell-range-from"),
     sellRangeTo: document.getElementById("sell-range-to"),
+    sellRangeList: document.getElementById("sell-range-list"),
     sellRangeBtn: document.getElementById("sell-range-btn"),
     sellClearBtn: document.getElementById("sell-clear-btn"),
     sellSerialGrid: document.getElementById("sell-serial-grid"),
@@ -281,8 +242,10 @@
     cancelStockBtn: document.getElementById("cancel-stock-btn"),
     stockForm: document.getElementById("stock-form"),
     stockCategory: document.getElementById("stock-category"),
+    stockPrefix: document.getElementById("stock-prefix"),
     stockStart: document.getElementById("stock-start"),
     stockEnd: document.getElementById("stock-end"),
+    stockPadZeros: document.getElementById("stock-pad-zeros"),
     stockPreview: document.getElementById("stock-preview"),
     stockSubmitBtn: document.getElementById("stock-submit-btn"),
   };
@@ -395,6 +358,20 @@
       numeric: true,
       sensitivity: "base",
     });
+  }
+
+  function parsePrefixedSerial(raw) {
+    const clean = String(raw || "").trim().replace(/^#/, "");
+    const match = clean.match(/^(.*?)(\d+)$/);
+    if (!match) {
+      return { clean, prefixLower: clean.toLowerCase(), num: NaN };
+    }
+    return { clean, prefixLower: match[1].toLowerCase(), num: Number(match[2]) };
+  }
+
+  function formatStockSerialSample(prefix, num, padWidth, padZeros) {
+    const numStr = padZeros ? String(num).padStart(padWidth, "0") : String(num);
+    return `${prefix}${numStr}`;
   }
 
   function normalizeCard(raw) {
@@ -744,9 +721,8 @@
   // Reports & Print Export
   // ================================
   function computeReportData() {
-    const createBucket = (label, isManual = false) => ({
+    const createBucket = (label) => ({
       label,
-      isManual,
       totalStock: 0,
       sold: 0,
       withMembers: 0,
@@ -759,7 +735,7 @@
 
     const gen = createBucket("General (₹500)");
     const vip = createBucket("VIP (₹1,000)");
-    const dia = createBucket("Diamond (Custom ₹)", true);
+    const dia = createBucket("Diamond (Custom ₹)");
     const grand = createBucket("Grand Total");
 
     const operatorMap = new Map();
@@ -770,10 +746,8 @@
       const sold = isCardSold(c);
       const allotted = isCardAllotted(c);
 
-      if (!bucket.isManual) {
-        bucket.totalStock += 1;
-        grand.totalStock += 1;
-      }
+      bucket.totalStock += 1;
+      grand.totalStock += 1;
 
       if (sold) {
         bucket.sold += 1;
@@ -810,7 +784,7 @@
       } else if (allotted) {
         bucket.withMembers += 1;
         grand.withMembers += 1;
-      } else if (!bucket.isManual) {
+      } else {
         bucket.available += 1;
         grand.available += 1;
       }
@@ -851,15 +825,13 @@
     return categoryRows
       .map((row, idx) => {
         const isTotal = idx === categoryRows.length - 1;
-        const stockText = row.isManual ? "Manual" : row.totalStock.toLocaleString("en-IN");
-        const availText = row.isManual ? "Manual" : row.available.toLocaleString("en-IN");
         return `
           <tr class="${isTotal ? "row-grand-total" : ""}">
             <td><strong>${escapeHtml(row.label)}</strong></td>
-            <td class="num">${stockText}</td>
+            <td class="num">${row.totalStock.toLocaleString("en-IN")}</td>
             <td class="num">${row.sold.toLocaleString("en-IN")}</td>
             <td class="num">${row.withMembers.toLocaleString("en-IN")}</td>
-            <td class="num">${availText}</td>
+            <td class="num">${row.available.toLocaleString("en-IN")}</td>
             <td class="num">${formatCurrency(row.agreed)}</td>
             <td class="num text-emerald">${formatCurrency(row.collected)}</td>
             <td class="num text-rose">${formatCurrency(row.due)}</td>
@@ -1156,6 +1128,7 @@
     let vipAvail = 0;
     let vipSold = 0;
     let vipAllotted = 0;
+    let diaAvail = 0;
     let diaSold = 0;
     let diaAllotted = 0;
 
@@ -1166,6 +1139,7 @@
       if (normCat === "Diamond") {
         if (sold) diaSold += 1;
         else if (allotted) diaAllotted += 1;
+        else diaAvail += 1;
       } else if (normCat === "VIP") {
         if (sold) vipSold += 1;
         else if (allotted) vipAllotted += 1;
@@ -1179,6 +1153,7 @@
 
     const genTotal = genAvail + genSold + genAllotted;
     const vipTotal = vipAvail + vipSold + vipAllotted;
+    const diaTotal = diaAvail + diaSold + diaAllotted;
     const totalAllotted = genAllotted + vipAllotted + diaAllotted;
 
     const soldCards = state.cards.filter(isCardSold);
@@ -1202,8 +1177,8 @@
     el.kpiGenSub.textContent = `${genSold.toLocaleString("en-IN")} Sold • ${genAllotted.toLocaleString("en-IN")} With Members / ${genTotal.toLocaleString("en-IN")} Total`;
     el.kpiVipAvail.textContent = `${vipAvail.toLocaleString("en-IN")} Available`;
     el.kpiVipSub.textContent = `${vipSold.toLocaleString("en-IN")} Sold • ${vipAllotted.toLocaleString("en-IN")} With Members / ${vipTotal.toLocaleString("en-IN")} Total`;
-    el.kpiDiaSold.textContent = `${diaSold.toLocaleString("en-IN")} Sold`;
-    el.kpiDiaSub.textContent = `${diaAllotted.toLocaleString("en-IN")} With Members • Custom ₹`;
+    el.kpiDiaAvail.textContent = `${diaAvail.toLocaleString("en-IN")} Available`;
+    el.kpiDiaSub.textContent = `${diaSold.toLocaleString("en-IN")} Sold • ${diaAllotted.toLocaleString("en-IN")} With Members / ${diaTotal.toLocaleString("en-IN")} Total`;
 
     el.kpiPaid.textContent = formatCurrency(totalPaid);
     el.kpiPaidSub.textContent = `${paidCards.length} settled`;
@@ -1668,11 +1643,10 @@
         mode: "allot",
         category: state.allotCategory,
         selectedSet: state.allotSelected,
-        stockBox: el.allotStockPickerBox,
-        manualBox: el.allotManualSerialBox,
         availPill: el.allotPickerAvailPill,
         rangeFrom: el.allotRangeFrom,
         rangeTo: el.allotRangeTo,
+        rangeList: el.allotRangeList,
         grid: el.allotSerialGrid,
       };
     }
@@ -1680,65 +1654,52 @@
       mode: "sell",
       category: state.sellCategory,
       selectedSet: state.sellSelected,
-      stockBox: el.sellStockPickerBox,
-      manualBox: el.sellManualSerialBox,
       availPill: el.sellPickerAvailPill,
       rangeFrom: el.sellRangeFrom,
       rangeTo: el.sellRangeTo,
+      rangeList: el.sellRangeList,
       grid: el.sellSerialGrid,
     };
-  }
-
-  function removeManualSerial(inputEl, serialToRemove) {
-    const targetKey = String(serialToRemove || "").trim().toLowerCase();
-    const remaining = parseManualSerials(inputEl.value).filter(
-      (s) => s.toLowerCase() !== targetKey
-    );
-    inputEl.value = remaining.join(", ");
   }
 
   function renderStockGrid(mode) {
     const cfg = getStockPickerCfg(mode);
     const isDiamond = cfg.category === "Diamond";
-    cfg.stockBox.classList.toggle("hidden", isDiamond);
-    cfg.manualBox.classList.toggle("hidden", !isDiamond);
-
-    if (isDiamond) {
-      if (mode === "allot") updateAllotSummary();
-      else updateSellPickerSummary();
-      return;
-    }
+    cfg.grid.classList.toggle("serial-grid-diamond", isDiamond);
 
     const catLower = cfg.category.toLowerCase();
-    const catCards = state.cards.filter((c) => c.category.toLowerCase() === catLower);
+    const catCards = state.cards
+      .filter((c) => c.category.toLowerCase() === catLower)
+      .sort((a, b) => compareSerials(a.serialNo, b.serialNo));
     const availableCards = catCards.filter(isCardAvailable);
 
     cfg.availPill.textContent = `${availableCards.length} available`;
 
+    const catChanged = cfg.rangeFrom.dataset.cat !== cfg.category;
+    cfg.rangeFrom.dataset.cat = cfg.category;
+
     if (availableCards.length === 0) {
-      cfg.rangeFrom.innerHTML = `<option value="">From</option>`;
-      cfg.rangeTo.innerHTML = `<option value="">To</option>`;
+      cfg.rangeList.innerHTML = "";
+      cfg.rangeFrom.value = "";
+      cfg.rangeTo.value = "";
+      cfg.rangeFrom.placeholder = "From";
+      cfg.rangeTo.placeholder = "To";
       cfg.rangeFrom.disabled = true;
       cfg.rangeTo.disabled = true;
     } else {
-      const prevFrom = cfg.rangeFrom.value;
-      const prevTo = cfg.rangeTo.value;
-      const optionsHtml = availableCards
-        .map((c) => `<option value="${escapeHtml(c.serialNo)}">#${escapeHtml(c.serialNo)}</option>`)
+      cfg.rangeList.innerHTML = availableCards
+        .map((c) => `<option value="${escapeHtml(c.serialNo)}"></option>`)
         .join("");
-      cfg.rangeFrom.innerHTML = optionsHtml;
-      cfg.rangeTo.innerHTML = optionsHtml;
       cfg.rangeFrom.disabled = false;
       cfg.rangeTo.disabled = false;
+      cfg.rangeFrom.placeholder = `From (${availableCards[0].serialNo})`;
+      cfg.rangeTo.placeholder = `To (${availableCards[availableCards.length - 1].serialNo})`;
 
-      cfg.rangeFrom.value = availableCards.some((c) => c.serialNo === prevFrom)
-        ? prevFrom
-        : availableCards[0].serialNo;
-
-      const defaultIdx = Math.min(4, availableCards.length - 1);
-      cfg.rangeTo.value = availableCards.some((c) => c.serialNo === prevTo)
-        ? prevTo
-        : availableCards[defaultIdx].serialNo;
+      if (catChanged || (!cfg.rangeFrom.value.trim() && !cfg.rangeTo.value.trim())) {
+        const defaultIdx = Math.min(4, availableCards.length - 1);
+        cfg.rangeFrom.value = availableCards[0].serialNo;
+        cfg.rangeTo.value = availableCards[defaultIdx].serialNo;
+      }
     }
 
     if (catCards.length === 0) {
@@ -1803,24 +1764,52 @@
 
   function handleStockRangeSelect(mode) {
     const cfg = getStockPickerCfg(mode);
-    const fromVal = cfg.rangeFrom.value;
-    const toVal = cfg.rangeTo.value;
-    if (!fromVal || !toVal) {
-      showToast("No available serial range to select.", "info");
+    const rawFrom = cfg.rangeFrom.value.trim().replace(/^#/, "");
+    const rawTo = (cfg.rangeTo.value.trim() || rawFrom).replace(/^#/, "");
+    if (!rawFrom) {
+      showToast("Enter a valid From/To serial range (e.g. 1 to 10 or D-1 to D-10).", "info");
+      cfg.rangeFrom.focus();
       return;
     }
 
     const catLower = cfg.category.toLowerCase();
-    const catCards = state.cards.filter((c) => c.category.toLowerCase() === catLower);
+    const catCards = state.cards
+      .filter((c) => c.category.toLowerCase() === catLower)
+      .sort((a, b) => compareSerials(a.serialNo, b.serialNo));
 
-    const startSerial = compareSerials(fromVal, toVal) <= 0 ? fromVal : toVal;
-    const endSerial = compareSerials(fromVal, toVal) <= 0 ? toVal : fromVal;
+    const fromParsed = parsePrefixedSerial(rawFrom);
+    const toParsed = parsePrefixedSerial(rawTo);
+    const bothNumericEnd = !Number.isNaN(fromParsed.num) && !Number.isNaN(toParsed.num);
+    const prefixesCompatible =
+      fromParsed.prefixLower === toParsed.prefixLower ||
+      !fromParsed.prefixLower ||
+      !toParsed.prefixLower;
+
+    const minNum = bothNumericEnd ? Math.min(fromParsed.num, toParsed.num) : NaN;
+    const maxNum = bothNumericEnd ? Math.max(fromParsed.num, toParsed.num) : NaN;
+    const targetPrefix = fromParsed.prefixLower || toParsed.prefixLower;
+
+    const startSerial = compareSerials(rawFrom, rawTo) <= 0 ? rawFrom : rawTo;
+    const endSerial = compareSerials(rawFrom, rawTo) <= 0 ? rawTo : rawFrom;
 
     let added = 0;
     let skippedLocked = 0;
+    let matchedCount = 0;
 
     catCards.forEach((c) => {
-      if (compareSerials(c.serialNo, startSerial) >= 0 && compareSerials(c.serialNo, endSerial) <= 0) {
+      let inRange = false;
+      if (bothNumericEnd && prefixesCompatible) {
+        const cardParsed = parsePrefixedSerial(c.serialNo);
+        if (!Number.isNaN(cardParsed.num) && cardParsed.num >= minNum && cardParsed.num <= maxNum) {
+          inRange = !targetPrefix || cardParsed.prefixLower === targetPrefix;
+        }
+      } else {
+        inRange =
+          compareSerials(c.serialNo, startSerial) >= 0 && compareSerials(c.serialNo, endSerial) <= 0;
+      }
+
+      if (inRange) {
+        matchedCount += 1;
         if (!isCardAvailable(c)) {
           skippedLocked += 1;
         } else {
@@ -1831,10 +1820,14 @@
     });
 
     renderStockGrid(mode);
-    if (skippedLocked > 0) {
+    if (matchedCount === 0) {
+      showToast(`No ${cfg.category} serials matched range "${rawFrom}" to "${rawTo}".`, "info");
+    } else if (skippedLocked > 0) {
       showToast(`Selected ${added} available card(s); skipped ${skippedLocked} sold/allotted.`, "info");
     } else if (added > 0) {
       showToast(`Added ${added} card(s) (#${startSerial} to #${endSerial}).`, "success");
+    } else {
+      showToast("All available cards in that range are already selected.", "info");
     }
   }
 
@@ -1857,14 +1850,12 @@
 
   function updateSellPickerSummary() {
     const isDiamond = state.sellCategory === "Diamond";
-    const selectedList = isDiamond
-      ? parseManualSerials(el.sellManualSerials.value)
-      : Array.from(state.sellSelected).sort(compareSerials);
+    const selectedList = Array.from(state.sellSelected).sort(compareSerials);
     const count = selectedList.length;
 
+    el.sellCardCountPill.textContent = `${count} selected`;
+
     if (isDiamond) {
-      el.sellManualCountPill.textContent = `${count} entered`;
-      el.sellCardCountPill.textContent = `${count} entered`;
       el.sellSummaryAuto.textContent = count > 0 ? `${count} × Diamond (Custom ₹)` : "";
       el.sellAgreedHint.textContent = "Optional — leave blank if customer hasn't finalized amount yet";
       el.sellAgreed.placeholder = "Optional — leave blank if not finalized";
@@ -1876,11 +1867,7 @@
         el.resetAgreedBtn.classList.remove("hidden");
       }
 
-      renderChipList(
-        el.sellSelectedChips,
-        selectedList,
-        "Enter Diamond serial numbers above (e.g. D-01, D-02)."
-      );
+      renderChipList(el.sellSelectedChips, selectedList, "Tap serial tiles above to select cards.");
       updateSellStatusHint();
       return;
     }
@@ -1889,7 +1876,6 @@
     const autoTotal = count * unitPrice;
 
     el.sellAgreed.placeholder = "0";
-    el.sellCardCountPill.textContent = `${count} selected`;
     el.sellSummaryAuto.textContent =
       count > 0 ? `Auto: ${count} × ${formatCurrency(unitPrice)} = ${formatCurrency(autoTotal)}` : "";
     el.sellAgreedHint.textContent = `Auto: ${count} × ${formatCurrency(unitPrice)} (freely editable)`;
@@ -1925,26 +1911,19 @@
 
   function updateAllotSummary() {
     const isDiamond = state.allotCategory === "Diamond";
-    const selectedList = isDiamond
-      ? parseManualSerials(el.allotManualSerials.value)
-      : Array.from(state.allotSelected).sort(compareSerials);
+    const selectedList = Array.from(state.allotSelected).sort(compareSerials);
     const count = selectedList.length;
 
+    el.allotCountPill.textContent = `${count} selected`;
+
     if (isDiamond) {
-      el.allotManualCountPill.textContent = `${count} entered`;
-      el.allotCountPill.textContent = `${count} entered`;
       el.allotSummaryNote.textContent = count > 0 ? `${count} × Diamond (Custom ₹)` : "";
-      renderChipList(
-        el.allotSelectedChips,
-        selectedList,
-        "Enter Diamond serial numbers above (e.g. D-01, D-02)."
-      );
+      renderChipList(el.allotSelectedChips, selectedList, "Tap available serial tiles above to allot.");
       return;
     }
 
     const unitPrice = CATEGORY_PRICES[state.allotCategory] || 500;
 
-    el.allotCountPill.textContent = `${count} selected`;
     el.allotSummaryNote.textContent =
       count > 0 ? `${count} × ${state.allotCategory} (${formatCurrency(count * unitPrice)} face value)` : "";
     renderChipList(el.allotSelectedChips, selectedList, "Tap available serial tiles above to allot.");
@@ -2268,32 +2247,12 @@
     event.preventDefault();
     if (!state.session) return;
 
-    const isDiamond = state.allotCategory === "Diamond";
-    const serialNos = isDiamond
-      ? parseManualSerials(el.allotManualSerials.value)
-      : Array.from(state.allotSelected).sort(compareSerials);
+    const serialNos = Array.from(state.allotSelected).sort(compareSerials);
     const memberName = el.allotMemberName.value.trim();
 
     if (serialNos.length === 0) {
-      showToast(
-        isDiamond
-          ? "Enter at least one Diamond serial number to allot."
-          : "Select at least one available serial tile to allot.",
-        "error"
-      );
-      if (isDiamond) el.allotManualSerials.focus();
+      showToast("Select at least one available serial tile to allot.", "error");
       return;
-    }
-    if (isDiamond) {
-      const conflicts = findConflictingSerials(serialNos);
-      if (conflicts.length > 0) {
-        showToast(
-          `Serial #${conflicts[0].serialNo} is already active (${conflicts[0].status}).`,
-          "error"
-        );
-        el.allotManualSerials.focus();
-        return;
-      }
     }
     if (!memberName) {
       showToast("Please enter Club Member Name.", "error");
@@ -2815,10 +2774,11 @@
   // ================================
   function updateStockSummary() {
     const available = state.cards.filter(isCardAvailable);
-    const genCount = available.filter((c) => c.category.toLowerCase() === "general").length;
-    const vipCount = available.filter((c) => c.category.toLowerCase() === "vip").length;
+    const genCount = available.filter((c) => normalizeCategory(c.category) === "General").length;
+    const vipCount = available.filter((c) => normalizeCategory(c.category) === "VIP").length;
+    const diaCount = available.filter((c) => normalizeCategory(c.category) === "Diamond").length;
     if (available.length > 0) {
-      el.stockAvailableSummary.textContent = `Available desk stock: ${genCount} General, ${vipCount} VIP`;
+      el.stockAvailableSummary.textContent = `Available desk stock: ${genCount} General, ${vipCount} VIP, ${diaCount} Diamond`;
     } else {
       el.stockAvailableSummary.textContent = "Add sequential serial numbers to card inventory.";
     }
@@ -2828,19 +2788,47 @@
     const start = Number(el.stockStart.value);
     const end = Number(el.stockEnd.value);
     const category = el.stockCategory.value;
+    const prefix = el.stockPrefix.value.trim();
+    const padZeros = Boolean(el.stockPadZeros.checked);
 
     if (Number.isInteger(start) && Number.isInteger(end) && start > 0 && end >= start) {
       const total = end - start + 1;
-      el.stockPreview.textContent = `Will generate ${total} ${category} card${total === 1 ? "" : "s"} (#${start} to #${end}).`;
+      const padWidth = padZeros ? Math.max(3, String(end).length) : 0;
+      const firstSerial = formatStockSerialSample(prefix, start, padWidth, padZeros);
+      const secondSerial = formatStockSerialSample(prefix, start + 1, padWidth, padZeros);
+      const lastSerial = formatStockSerialSample(prefix, end, padWidth, padZeros);
+
+      let rangeStr = firstSerial;
+      if (total === 2) {
+        rangeStr = `${firstSerial}, ${lastSerial}`;
+      } else if (total > 2) {
+        rangeStr = `${firstSerial}, ${secondSerial} ... ${lastSerial}`;
+      }
+
+      el.stockPreview.textContent = `Preview: ${rangeStr} (${total} ${category} card${total === 1 ? "" : "s"})`;
       el.stockPreview.classList.remove("hidden");
     } else {
       el.stockPreview.classList.add("hidden");
     }
   }
 
+  function handleStockCategoryChange() {
+    const cat = el.stockCategory.value;
+    const currentPrefix = el.stockPrefix.value.trim();
+    if (cat === "Diamond" && currentPrefix === "") {
+      el.stockPrefix.value = "D-";
+      state.isStockPrefixAuto = true;
+    } else if (cat !== "Diamond" && state.isStockPrefixAuto && currentPrefix === "D-") {
+      el.stockPrefix.value = "";
+      state.isStockPrefixAuto = false;
+    }
+    updateStockPreview();
+  }
+
   function openStockModal() {
     if (!state.session || !isAdminRole(state.session.role)) return;
     el.stockForm.reset();
+    state.isStockPrefixAuto = false;
     el.stockPreview.classList.add("hidden");
     updateStockSummary();
     el.stockModal.classList.remove("hidden");
@@ -2856,6 +2844,8 @@
     if (!state.session || !isAdminRole(state.session.role)) return;
 
     const category = el.stockCategory.value;
+    const prefix = el.stockPrefix.value.trim();
+    const padZeros = Boolean(el.stockPadZeros.checked);
     const start = Number(el.stockStart.value);
     const end = Number(el.stockEnd.value);
 
@@ -2879,6 +2869,8 @@
         category,
         start,
         end,
+        prefix,
+        padZeros,
       });
       showToast(res.message || `Generated ${end - start + 1} ${category} cards.`, "success");
       closeStockModal();
@@ -2899,9 +2891,7 @@
     if (!state.session) return;
 
     const isDiamond = state.sellCategory === "Diamond";
-    const serialNos = isDiamond
-      ? parseManualSerials(el.sellManualSerials.value)
-      : Array.from(state.sellSelected).sort(compareSerials);
+    const serialNos = Array.from(state.sellSelected).sort(compareSerials);
     const donorName = el.sellDonorName.value.trim();
     const phone = el.sellPhone.value.trim();
     const rawAgreed = el.sellAgreed.value.trim();
@@ -2915,25 +2905,8 @@
     const gateEntry = el.sellGateEntry.checked;
 
     if (serialNos.length === 0) {
-      showToast(
-        isDiamond
-          ? "Enter at least one Diamond serial number."
-          : "Tap at least one serial tile above.",
-        "error"
-      );
-      if (isDiamond) el.sellManualSerials.focus();
+      showToast("Tap at least one serial tile above.", "error");
       return;
-    }
-    if (isDiamond) {
-      const conflicts = findConflictingSerials(serialNos);
-      if (conflicts.length > 0) {
-        showToast(
-          `Serial #${conflicts[0].serialNo} is already active (${conflicts[0].status}).`,
-          "error"
-        );
-        el.sellManualSerials.focus();
-        return;
-      }
     }
     if (!donorName) {
       showToast("Please enter Donor Name.", "error");
@@ -3131,22 +3104,23 @@
 
     // Sell Serial Picker Interactions
     el.sellSerialGrid.addEventListener("click", (e) => handleStockGridClick("sell", e));
-    el.sellManualSerials.addEventListener("input", updateSellPickerSummary);
     el.sellSelectedChips.addEventListener("click", (e) => {
       const btn = e.target.closest(".chip-remove");
       if (!btn) return;
-      if (state.sellCategory === "Diamond") {
-        removeManualSerial(el.sellManualSerials, btn.dataset.serial);
-        updateSellPickerSummary();
-      } else {
-        state.sellSelected.delete(btn.dataset.serial);
-        renderStockGrid("sell");
-      }
+      state.sellSelected.delete(btn.dataset.serial);
+      renderStockGrid("sell");
     });
     el.sellRangeBtn.addEventListener("click", () => handleStockRangeSelect("sell"));
+    [el.sellRangeFrom, el.sellRangeTo].forEach((inp) => {
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleStockRangeSelect("sell");
+        }
+      });
+    });
     el.sellClearBtn.addEventListener("click", () => {
       state.sellSelected.clear();
-      el.sellManualSerials.value = "";
       state.isSellAgreedManual = false;
       renderStockGrid("sell");
     });
@@ -3171,22 +3145,23 @@
       renderMembersModule();
     });
     el.allotSerialGrid.addEventListener("click", (e) => handleStockGridClick("allot", e));
-    el.allotManualSerials.addEventListener("input", updateAllotSummary);
     el.allotSelectedChips.addEventListener("click", (e) => {
       const btn = e.target.closest(".chip-remove");
       if (!btn) return;
-      if (state.allotCategory === "Diamond") {
-        removeManualSerial(el.allotManualSerials, btn.dataset.serial);
-        updateAllotSummary();
-      } else {
-        state.allotSelected.delete(btn.dataset.serial);
-        renderStockGrid("allot");
-      }
+      state.allotSelected.delete(btn.dataset.serial);
+      renderStockGrid("allot");
     });
     el.allotRangeBtn.addEventListener("click", () => handleStockRangeSelect("allot"));
+    [el.allotRangeFrom, el.allotRangeTo].forEach((inp) => {
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleStockRangeSelect("allot");
+        }
+      });
+    });
     el.allotClearBtn.addEventListener("click", () => {
       state.allotSelected.clear();
-      el.allotManualSerials.value = "";
       renderStockGrid("allot");
     });
     el.allotPanel.addEventListener("submit", handleAllotSubmit);
@@ -3300,9 +3275,14 @@
         closeStockModal();
       }
     });
-    el.stockCategory.addEventListener("change", updateStockPreview);
+    el.stockCategory.addEventListener("change", handleStockCategoryChange);
+    el.stockPrefix.addEventListener("input", () => {
+      state.isStockPrefixAuto = false;
+      updateStockPreview();
+    });
     el.stockStart.addEventListener("input", updateStockPreview);
     el.stockEnd.addEventListener("input", updateStockPreview);
+    el.stockPadZeros.addEventListener("change", updateStockPreview);
     el.stockForm.addEventListener("submit", handleStockSubmit);
 
     document.addEventListener("keydown", (e) => {
